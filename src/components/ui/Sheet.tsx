@@ -51,18 +51,26 @@ export function Sheet({
   const panelRef = useRef<HTMLDivElement>(null);
   const mounted = useSyncExternalStore(subscribe, () => true, () => false);
 
+  // Keep the latest onClose without re-running the open effect: parents pass a new
+  // function on every render (e.g. each keystroke in the checkout form), and re-running
+  // the effect would steal focus from the input and close the phone keyboard.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
   useEffect(() => {
     if (!open) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCloseRef.current();
     document.addEventListener("keydown", onKey);
-    panelRef.current?.focus();
+    panelRef.current?.focus(); // once, when the sheet opens
     return () => {
       document.body.style.overflow = prevOverflow;
       document.removeEventListener("keydown", onKey);
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!mounted) return null;
   const panel = PANEL[side];
