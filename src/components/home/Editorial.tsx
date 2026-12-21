@@ -1,3 +1,4 @@
+import { mediaUrl } from "@/lib/media";
 import Image from "next/image";
 import Link from "next/link";
 import { BadgeCheck, MessageCircle, PencilLine, Truck } from "lucide-react";
@@ -7,8 +8,8 @@ import { SectionHeader } from "./ProductSection";
 
 export function Lookbook({ t }: { t: Dict }) {
   const tiles = [
-    { href: "/?cat=dresses#shop", label: t.lookbook.dresses, img: "/products/draped-off-shoulder-midi-dress/03.webp" },
-    { href: "/?cat=sets#shop", label: t.lookbook.sets, img: "/products/satin-panel-hoodie-set/02.webp" },
+    { href: "/?cat=dresses#shop", label: t.lookbook.dresses, img: mediaUrl("products/draped-off-shoulder-midi-dress/03.webp") },
+    { href: "/?cat=sets#shop", label: t.lookbook.sets, img: mediaUrl("products/satin-panel-hoodie-set/02.webp") },
   ];
   return (
     <section className="mx-auto max-w-7xl px-4 pt-6 md:pt-10">
@@ -41,7 +42,7 @@ export function ShopTheLook({ t }: { t: Dict }) {
       <div className="mx-auto max-w-7xl md:px-4">
         <div className="grid border-line bg-card md:grid-cols-2 md:border">
           <div className="relative aspect-[4/5] max-h-[560px] w-full overflow-hidden bg-product md:aspect-auto md:min-h-[440px]">
-            <Image src="/products/three-piece-active-set/03.webp" alt="" fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" />
+            <Image src={mediaUrl("products/three-piece-active-set/03.webp")} alt="" fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-y border-line px-4 py-4 md:flex-col md:items-start md:justify-center md:gap-5 md:border-0 md:p-10">
             <p className="text-sm font-semibold md:text-2xl md:font-bold">{t.shopTheLook.caption}</p>

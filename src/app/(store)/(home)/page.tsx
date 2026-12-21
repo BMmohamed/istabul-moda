@@ -1,3 +1,4 @@
+import { mediaUrl } from "@/lib/media";
 import type { Metadata } from "next";
 import { CategoryStrip } from "@/components/home/CategoryStrip";
 import { Lookbook, ShopTheLook, TrustSection, WhatsAppInquiry } from "@/components/home/Editorial";
@@ -24,7 +25,7 @@ export async function generateMetadata({ searchParams }: { searchParams: SearchP
       : `${hero}. أزياء نسائية تركية مختارة${catName ? ` — ${catName}` : ""} مع توصيل لكل المحافظات. اطلبي بسهولة عبر واتساب.`,
   );
   const title = catName ? `${catName} | ${store}` : `${store} — ${tagline}`;
-  const image = settings.hero_image_url || category?.image_url || "/products/embroidered-zip-hoodie-set/06.webp";
+  const image = settings.hero_image_url || category?.image_url || mediaUrl("products/embroidered-zip-hoodie-set/06.webp");
   const filtered = !!(query.q || query.size || query.inStock || query.page > 1 || query.sort !== "new");
   return {
     title: { absolute: title },
