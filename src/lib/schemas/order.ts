@@ -36,7 +36,10 @@ export const createOrderSchema = checkoutFormSchema.extend({
 const tokenSchema = z.string().uuid();
 
 /** Customer edit of a PENDING order (still no prices — the DB re-prices at the locked rate). */
+/** Edit from the tracking page: empty name / address = keep the current (hidden) value. */
 export const updateOrderSchema = checkoutFormSchema.extend({
+  customer_name: z.union([z.literal(""), checkoutFormSchema.shape.customer_name]),
+  address: z.union([z.literal(""), checkoutFormSchema.shape.address]),
   token: tokenSchema,
   items: orderItemsSchema,
 });

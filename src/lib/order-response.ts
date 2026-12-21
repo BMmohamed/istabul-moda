@@ -17,6 +17,13 @@ export async function settingsAndContact(invoiceCode: string) {
   return { settings, contact: contactUrl(settings, invoiceCode) };
 }
 
+/** 429 answer while this device is waiting after too many failed attempts. */
+export const limitedJson = (retryAfter: number) =>
+  NextResponse.json(
+    { ok: false, code: "rate_limited", retry_after: retryAfter },
+    { status: 429, headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "Retry-After": String(retryAfter) } },
+  );
+
 /** Parses `{ code }` route params into the canonical upper-case invoice code. */
 export async function routeCode(params: Promise<{ code: string }>): Promise<string> {
   return decodeURIComponent((await params).code).toUpperCase();

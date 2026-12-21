@@ -49,9 +49,11 @@ export function OrderEditor({
   const original = useMemo(() => toDraft(order), [order]);
   const [lines, setLines] = useState<DraftLine[]>(original);
   const [form, setForm] = useState<CheckoutForm>({
-    customer_name: order.customer_name,
+    // Name and address arrive partly hidden: start empty (shown as placeholders) —
+    // empty means "keep the current value"; the server fills it in.
+    customer_name: "",
     region_or_city: order.city,
-    address: order.address ?? "",
+    address: "",
     notes: order.notes ?? "",
   });
   const [errors, setErrors] = useState<Partial<Record<CheckoutField, true>>>({});
@@ -88,9 +90,9 @@ export function OrderEditor({
 
   const unchanged =
     JSON.stringify(lines.map((l) => [l.key, l.quantity])) === JSON.stringify(original.map((l) => [l.key, l.quantity])) &&
-    form.customer_name.trim() === order.customer_name &&
+    form.customer_name.trim() === "" &&
     form.region_or_city.trim() === order.city &&
-    form.address.trim() === (order.address ?? "") &&
+    form.address.trim() === "" &&
     form.notes.trim() === (order.notes ?? "");
 
   const save = async (e: React.FormEvent) => {
@@ -100,7 +102,11 @@ export function OrderEditor({
       setMessage(t.order.noChanges);
       return;
     }
-    const parsed = checkoutFormSchema.safeParse(form);
+    const parsed = checkoutFormSchema.safeParse({
+      ...form,
+      customer_name: form.customer_name.trim() || "keep",
+      address: form.address.trim() || "keep current",
+    });
     if (!parsed.success) {
       setErrors(fieldErrors(parsed.error));
       return;
@@ -112,6 +118,8 @@ export function OrderEditor({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...parsed.data,
+          customer_name: form.customer_name.trim(),
+          address: form.address.trim(),
           token,
           items: lines.map((l) => ({
             product_id: l.product_id,
@@ -185,9 +193,10 @@ export function OrderEditor({
       {/* Delivery */}
       <fieldset className="space-y-3">
         <legend className="text-sm font-bold">{t.order.delivery}</legend>
+        <p className="text-xs text-muted">{t.order.keepHint}</p>
         <div className="grid grid-cols-2 gap-3">
           <Field label={t.checkout.name} error={errors.customer_name && t.checkout.errors.name}>
-            <input value={form.customer_name} onChange={(e) => update("customer_name", e.target.value)} autoComplete="name" dir="auto" aria-invalid={!!errors.customer_name} className={inputCls(!!errors.customer_name)} />
+            <input value={form.customer_name} onChange={(e) => update("customer_name", e.target.value)} placeholder={order.customer_name} autoComplete="name" dir="auto" aria-invalid={!!errors.customer_name} className={inputCls(!!errors.customer_name)} />
           </Field>
           <Field label={t.checkout.region} error={errors.region_or_city && t.checkout.errors.region}>
             <input value={form.region_or_city} onChange={(e) => update("region_or_city", e.target.value)} list="order-region-suggestions" dir="auto" aria-invalid={!!errors.region_or_city} className={inputCls(!!errors.region_or_city)} />
@@ -199,7 +208,7 @@ export function OrderEditor({
           </Field>
         </div>
         <Field label={t.checkout.address} error={errors.address && t.checkout.errors.address}>
-          <input value={form.address} onChange={(e) => update("address", e.target.value)} autoComplete="street-address" dir="auto" aria-invalid={!!errors.address} className={inputCls(!!errors.address)} />
+          <input value={form.address} onChange={(e) => update("address", e.target.value)} placeholder={order.address ?? ""} autoComplete="street-address" dir="auto" aria-invalid={!!errors.address} className={inputCls(!!errors.address)} />
         </Field>
         <Field label={t.checkout.notes} error={errors.notes && t.checkout.errors.notes}>
           <textarea value={form.notes} onChange={(e) => update("notes", e.target.value)} rows={2} dir="auto" className={`${inputCls(!!errors.notes)} resize-none`} />

@@ -160,6 +160,8 @@ export const en: Dict = {
     metaTitle: "Track order",
     loading: "Loading your order…",
     invalidLink: "This order link is incomplete or invalid. Please open the full link from the WhatsApp message.",
+    tooManyAttempts: (m: number) => `Too many invalid attempts from this device. Please wait ${m} minute${m === 1 ? "" : "s"}, then open the full link from the WhatsApp message.`,
+    keepHint: "Leave a field empty to keep the current value.",
     loadError: "Couldn't load the order. Please try again.",
     retry: "Try again",
     status: "Order status",

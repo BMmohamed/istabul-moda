@@ -48,6 +48,7 @@ export interface Order {
 type State =
   | { kind: "loading" }
   | { kind: "invalid" }
+  | { kind: "limited"; minutes: number }
   | { kind: "error" }
   | { kind: "ok"; order: Order; contact: string | null; token: string };
 
@@ -79,6 +80,10 @@ export function OrderView({ code }: { code: string }) {
     try {
       const res = await fetch(`/api/orders/${encodeURIComponent(code)}?token=${encodeURIComponent(token)}`, { cache: "no-store" });
       if (res.status === 404) return setState({ kind: "invalid" });
+      if (res.status === 429) {
+        const retry = Number(res.headers.get("Retry-After")) || 300;
+        return setState({ kind: "limited", minutes: Math.max(1, Math.ceil(retry / 60)) });
+      }
       const data = await res.json();
       if (!data.ok) return setState({ kind: "error" });
       rememberOrder(code, token);
@@ -151,6 +156,13 @@ export function OrderView({ code }: { code: string }) {
         <div role="alert" className="mt-6 flex gap-3 border border-line bg-card p-4">
           <AlertTriangle className="mt-0.5 size-5 shrink-0 text-accent" />
           <p className="text-sm leading-relaxed">{t.order.invalidLink}</p>
+        </div>
+      )}
+
+      {state.kind === "limited" && (
+        <div role="alert" className="mt-6 flex gap-3 border border-line bg-card p-4">
+          <AlertTriangle className="mt-0.5 size-5 shrink-0 text-accent" />
+          <p className="text-sm leading-relaxed">{t.order.tooManyAttempts(state.minutes)}</p>
         </div>
       )}
 
