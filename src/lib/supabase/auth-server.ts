@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
@@ -34,8 +35,12 @@ export class AdminAuthError extends Error {
   }
 }
 
-/** Verifies the session with Supabase Auth AND membership in `admin_users`. */
-export async function requireAdmin(): Promise<{ sb: SupabaseClient; user: User }> {
+/**
+ * Verifies the session with Supabase Auth AND membership in `admin_users`.
+ * Wrapped in React `cache()` so the layout, the page and its components share ONE
+ * check per request instead of repeating the round trips to Supabase.
+ */
+export const requireAdmin = cache(async (): Promise<{ sb: SupabaseClient; user: User }> => {
   const sb = await supabaseAuthServer();
   const {
     data: { user },
@@ -44,7 +49,7 @@ export async function requireAdmin(): Promise<{ sb: SupabaseClient; user: User }
   const { data, error } = await sb.from("admin_users").select("user_id").eq("user_id", user.id).maybeSingle();
   if (error || !data) throw new AdminAuthError(403);
   return { sb, user };
-}
+});
 
 /** For route handlers: the admin client, or a ready 401/403 JSON response. */
 export async function adminRoute(): Promise<{ sb: SupabaseClient; user: User; res?: never } | { res: NextResponse; sb?: never; user?: never }> {

@@ -4,7 +4,7 @@ import { createServerClient } from "@supabase/ssr";
 /*
  * Guards /admin/* and /api/admin/* (CLAUDE.md §5.6):
  *   1. refreshes the Supabase Auth cookie session,
- *   2. verifies the user with Supabase Auth (getUser → auth server, not just the JWT),
+ *   2. verifies the JWT signature with getClaims() (pages/actions re-check with getUser),
  *   3. requires a row in `admin_users` (RLS: a user can only read their own row).
  * Pages redirect to /admin/login; API routes answer 401/403 JSON.
  * Every handler re-checks with requireAdmin() as defense in depth.
@@ -33,9 +33,12 @@ export async function middleware(req: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  // getClaims() verifies the JWT signature (locally with the project's asymmetric
+  // signing keys, cached JWKS; falls back to the Auth server for legacy secrets) and
+  // refreshes an expired session — much faster than a getUser() round trip per click.
+  const { data: claimsData } = await sb.auth.getClaims();
+  const userId = typeof claimsData?.claims?.sub === "string" ? claimsData.claims.sub : null;
+  const user = userId ? { id: userId } : null;
 
   let isAdmin = false;
   if (user) {
