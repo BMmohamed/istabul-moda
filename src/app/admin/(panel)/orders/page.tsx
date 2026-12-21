@@ -46,7 +46,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
     };
   });
 
-  const statuses = ["pending", "confirmed", "shipped", "delivered", "cancelled"] as const;
+  const statuses = ["pending", "confirmed", "shipped", "arrived", "delivered", "cancelled"] as const;
   const params = { q: query.q, status: query.status, edited: query.edited ? "1" : undefined };
 
   return (

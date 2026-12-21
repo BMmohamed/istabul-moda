@@ -121,7 +121,7 @@ export interface AdminOrderQuery {
   page: number;
 }
 
-const STATUSES: OrderStatus[] = ["pending", "confirmed", "shipped", "delivered", "cancelled"];
+const STATUSES: OrderStatus[] = ["pending", "confirmed", "shipped", "arrived", "delivered", "cancelled"];
 
 export function parseAdminOrderQuery(p: Raw): AdminOrderQuery {
   const status = first(p.status) as OrderStatus | undefined;
@@ -206,6 +206,7 @@ export interface DashboardStats {
   pending: number;
   confirmed: number;
   shipped: number;
+  arrived: number;
   delivered: number;
   cancelled: number;
   customer_edited: number;

@@ -27,7 +27,7 @@ interface Line {
   line_total: number;
 }
 
-type Status = "pending" | "confirmed" | "shipped" | "delivered" | "cancelled";
+type Status = "pending" | "confirmed" | "shipped" | "arrived" | "delivered" | "cancelled";
 
 export interface Order {
   invoice_code: string;
@@ -58,7 +58,7 @@ type Notice =
   | { kind: "locked" }
   | null;
 
-const STEPS: Status[] = ["pending", "confirmed", "shipped", "delivered"];
+const STEPS: Status[] = ["pending", "confirmed", "shipped", "arrived", "delivered"];
 
 export function OrderView({ code }: { code: string }) {
   const { t, locale, pick } = usePrefs();
@@ -280,11 +280,11 @@ function OrderDetails({
           </span>
         </div>
         {!cancelled && (
-          <ol className="mt-4 grid grid-cols-4 gap-1.5" aria-label={t.order.status}>
+          <ol className="mt-4 grid grid-cols-5 gap-1.5" aria-label={t.order.status}>
             {STEPS.map((s, i) => (
               <li key={s} className="min-w-0">
                 <div className={`h-1 ${i <= reached ? "bg-ink" : "bg-line"}`} />
-                <p className={`mt-1.5 truncate text-[11px] ${i <= reached ? "font-semibold text-ink" : "text-muted"}`}>{t.order.statuses[s]}</p>
+                <p className={`mt-1.5 text-[11px] leading-tight break-words ${i <= reached ? "font-semibold text-ink" : "text-muted"}`}>{t.order.statuses[s]}</p>
               </li>
             ))}
           </ol>

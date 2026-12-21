@@ -166,7 +166,8 @@ export const ar = {
     statuses: {
       pending: "بانتظار التأكيد",
       confirmed: "تم التأكيد",
-      shipped: "قيد الشحن",
+      shipped: "مع شركة الشحن",
+      arrived: "وصل إلى محافظتك",
       delivered: "تم التسليم",
       cancelled: "ملغى",
     },

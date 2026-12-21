@@ -20,7 +20,7 @@ export interface OrderLine {
   line_total: number;
 }
 
-export type OrderStatus = "pending" | "confirmed" | "shipped" | "delivered" | "cancelled";
+export type OrderStatus = "pending" | "confirmed" | "shipped" | "arrived" | "delivered" | "cancelled";
 
 export type RpcFailure = { ok: false; code: "validation" | "stock" | "no_whatsapp" | "server" | "not_found" | "locked"; unavailable?: string[]; status?: OrderStatus };
 

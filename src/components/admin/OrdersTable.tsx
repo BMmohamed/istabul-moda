@@ -14,8 +14,6 @@ import { STATUS_TONE, StatusPill, btnOutline, inputCls, useAdminT } from "./ui";
 
 export type AdminOrderView = AdminOrder & { verifiedMessage: string; trackingUrl: string };
 
-const STATUSES: OrderStatus[] = ["pending", "confirmed", "shipped", "delivered", "cancelled"];
-
 const fmtDate = (iso: string, locale: string) =>
   new Intl.DateTimeFormat(locale === "ar" ? "ar-SY-u-nu-latn" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
 
@@ -63,7 +61,7 @@ export function OrdersTable({ orders }: { orders: AdminOrderView[] }) {
                 <p className="font-bold tabular-nums">{formatMoney(o.total_base, o.primary_currency, locale)}</p>
                 <p className="text-xs text-muted">{t.orders.items(o.items.reduce((n, l) => n + l.quantity, 0))}</p>
               </div>
-              <StatusSelect id={o.id} value={status} onChanged={(s) => setStatusOverride((m) => ({ ...m, [o.id]: s }))} />
+              <StatusStepper id={o.id} code={o.invoice_code} value={status} onChanged={(s) => setStatusOverride((m) => ({ ...m, [o.id]: s }))} />
               <button type="button" onClick={() => setOpenId(o.id)} className={btnOutline}>
                 <Eye className="size-4" />
                 {t.orders.details}
@@ -79,35 +77,82 @@ export function OrdersTable({ orders }: { orders: AdminOrderView[] }) {
   );
 }
 
-function StatusSelect({ id, value, onChanged }: { id: string; value: OrderStatus; onChanged: (s: OrderStatus) => void }) {
+/** pending → confirmed → shipped (courier) → arrived (city) → delivered. */
+const FLOW: OrderStatus[] = ["pending", "confirmed", "shipped", "arrived", "delivered"];
+
+/** Colour of the button that moves the order to its NEXT step. */
+const NEXT_BTN: Partial<Record<OrderStatus, string>> = {
+  pending: "border-accent bg-accent text-white hover:bg-accent/90",
+  confirmed: "border-violet-700 bg-violet-700 text-white hover:bg-violet-800",
+  shipped: "border-amber-600 bg-amber-600 text-white hover:bg-amber-700",
+  arrived: "border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800",
+};
+
+function StatusStepper({ id, code, value, onChanged }: { id: string; code: string; value: OrderStatus; onChanged: (s: OrderStatus) => void }) {
   const t = useAdminT();
   const toast = useToast();
   const router = useRouter();
   const [pending, start] = useTransition();
+
+  const idx = FLOW.indexOf(value);
+  const next = idx >= 0 && idx < FLOW.length - 1 ? FLOW[idx + 1] : null;
+  const prev = value === "cancelled" ? "pending" : idx > 0 ? FLOW[idx - 1] : null;
+  const canCancel = value !== "cancelled" && value !== "delivered";
+
+  const go = (s: OrderStatus) =>
+    start(async () => {
+      const res = await updateOrderStatus(id, s);
+      if (res.ok) {
+        onChanged(s);
+        toast(t.orders.statusUpdated);
+        router.refresh();
+      } else toast(t.common.error);
+    });
+
+  const link = "min-h-9 px-1 text-xs font-semibold underline underline-offset-4 disabled:opacity-50";
+
   return (
-    <select
-      value={value}
-      disabled={pending}
-      aria-label={t.orders.status}
-      onChange={(e) => {
-        const next = e.target.value as OrderStatus;
-        start(async () => {
-          const res = await updateOrderStatus(id, next);
-          if (res.ok) {
-            onChanged(next);
-            toast(t.orders.statusUpdated);
-            router.refresh();
-          } else toast(t.common.error);
-        });
-      }}
-      className={`${inputCls} md:w-44 ${pending ? "opacity-60" : ""}`}
-    >
-      {STATUSES.map((s) => (
-        <option key={s} value={s}>
-          {t.status[s]}
-        </option>
-      ))}
-    </select>
+    <div className={`flex flex-col gap-1.5 md:w-60 ${pending ? "opacity-60" : ""}`}>
+      <div className="flex items-center gap-2">
+        <span className="text-xs text-muted">{t.orders.status}:</span>
+        <StatusPill tone={STATUS_TONE[value]}>{t.status[value]}</StatusPill>
+      </div>
+      {next ? (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => go(next)}
+          className={`flex min-h-11 items-center justify-center gap-2 border px-3 text-sm font-bold ${NEXT_BTN[value]}`}
+        >
+          <Check className="size-4" />
+          {t.orders.nextStep[value as keyof typeof t.orders.nextStep]}
+        </button>
+      ) : value === "delivered" ? (
+        <p className="flex min-h-11 items-center justify-center gap-2 border border-emerald-300 bg-emerald-50 px-3 text-sm font-bold text-emerald-800">
+          <Check className="size-4" />
+          {t.orders.completed}
+        </p>
+      ) : null}
+      <div className="flex items-center justify-between gap-2">
+        {prev ? (
+          <button type="button" disabled={pending} onClick={() => go(prev)} className={`${link} text-muted`}>
+            {t.orders.undo}
+          </button>
+        ) : (
+          <span />
+        )}
+        {canCancel && (
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => window.confirm(t.orders.cancelConfirm(code)) && go("cancelled")}
+            className={`${link} text-red-700`}
+          >
+            {t.orders.cancelOrder}
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 

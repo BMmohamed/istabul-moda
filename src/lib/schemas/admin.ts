@@ -166,7 +166,7 @@ export const settingsInputSchema = z
 
 export type SettingsInput = z.input<typeof settingsInputSchema>;
 
-export const ORDER_STATUSES = ["pending", "confirmed", "shipped", "delivered", "cancelled"] as const;
+export const ORDER_STATUSES = ["pending", "confirmed", "shipped", "arrived", "delivered", "cancelled"] as const;
 export const orderStatusSchema = z.enum(ORDER_STATUSES);
 
 /* ---------------- Backup file (v1) ---------------- */

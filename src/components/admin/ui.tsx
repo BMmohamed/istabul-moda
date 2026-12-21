@@ -172,7 +172,7 @@ export function SelectField({
   );
 }
 
-export function StatusPill({ tone, children }: { tone: "ink" | "muted" | "gold" | "green" | "red" | "blue"; children: React.ReactNode }) {
+export function StatusPill({ tone, children }: { tone: "ink" | "muted" | "gold" | "green" | "red" | "blue" | "violet" | "amber"; children: React.ReactNode }) {
   const map = {
     ink: "border-ink text-ink",
     muted: "border-line text-muted",
@@ -180,6 +180,8 @@ export function StatusPill({ tone, children }: { tone: "ink" | "muted" | "gold" 
     green: "border-emerald-300 bg-emerald-50 text-emerald-800",
     red: "border-red-200 bg-red-50 text-red-700",
     blue: "border-accent-pale bg-mist text-accent",
+    violet: "border-violet-200 bg-violet-50 text-violet-800",
+    amber: "border-amber-200 bg-amber-50 text-amber-800",
   } as const;
   return <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold ${map[tone]}`}>{children}</span>;
 }
@@ -206,7 +208,8 @@ export function EnglishFields({ children, defaultOpen = false }: { children: Rea
 export const STATUS_TONE = {
   pending: "blue",
   confirmed: "ink",
-  shipped: "ink",
+  shipped: "violet",
+  arrived: "amber",
   delivered: "green",
   cancelled: "red",
 } as const;
