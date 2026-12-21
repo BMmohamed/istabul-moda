@@ -39,7 +39,7 @@ insert into public.admin_users (user_id) select id from auth.users where email =
 Sign in at `/admin/login`, then set the WhatsApp number, currency and exchange rate in **/admin/settings** (checkout stays off until a WhatsApp number is set).
 
 ## 4. Images
-- `npm run prepare-photos` — `photos/` originals → `public/products/<slug>/*.webp` (1200px, q 0.82).
+- `npm run prepare-photos` then `npm run upload-media` — `photos/` originals → 1200px WebP (q 0.82) in `public/products/` (temporary, git-ignored) → uploaded to the `store-media` bucket. The site serves images only from Supabase Storage.
 - `npm run upload-media` — optional: copy them into the `store-media` bucket and repoint rows.
 - Admin uploads are compressed in the browser (WebP, JPEG fallback on iPhone/Safari) and go straight to `store-media`.
 

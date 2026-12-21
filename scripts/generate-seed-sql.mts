@@ -13,6 +13,17 @@ import { fileURLToPath } from "node:url";
 import { CATEGORIES, PRODUCTS } from "../src/data/catalog.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+try {
+  process.loadEnvFile?.(resolve(root, ".env.local"));
+} catch {
+  // rely on the environment
+}
+
+// Images live in the Supabase `store-media` bucket (public/products was removed after
+// `npm run upload-media`), so the seed writes absolute Storage URLs, never local paths.
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/, "");
+if (!supabaseUrl) throw new Error("Set NEXT_PUBLIC_SUPABASE_URL (in .env.local) before generating the seed.");
+const media = (path: string) => `${supabaseUrl}/storage/v1/object/public/store-media/${path.replace(/^\/+/, "")}`;
 
 const lit = (v: string | null | undefined) => (v == null ? "null" : `'${v.replace(/'/g, "''")}'`);
 const num = (v: number | null | undefined) => (v == null ? "null" : String(v));
@@ -54,7 +65,7 @@ for (const p of PRODUCTS) {
   (select id from public.categories where slug = ${lit(cat)}),
   ${lit(p.sku)}, ${lit(p.slug)}, ${lit(p.name_ar)}, ${lit(p.name_en)}, ${lit(p.subtitle_ar)}, ${lit(p.subtitle_en)},
   ${lit(p.description_ar)}, ${lit(p.description_en)},
-  ${num(p.base_price)}, ${num(p.compare_at_price)}, ${textArr(p.images)},
+  ${num(p.base_price)}, ${num(p.compare_at_price)}, ${textArr(p.images.map(media))},
   ${json(p.colors)},
   ${json(p.sizes)},
   ${json(p.specs)},
@@ -84,7 +95,7 @@ out.push(
   'توصيل لكل المحافظات • اطلبي بسهولة عبر واتساب', 'Delivery to every city • Order easily on WhatsApp',
   'ISTANBUL MODA • FALL / WINTER', 'ISTANBUL MODA • FALL / WINTER',
   E'أناقة إسطنبول\\nبروح عصرية', E'Istanbul elegance,\\na modern spirit',
-  '/brand/logo.webp', '/products/embroidered-zip-hoodie-set/06.webp', null,
+  ${lit(media("brand/logo.webp"))}, ${lit(media("products/embroidered-zip-hoodie-set/06.webp"))}, null,
   'USD', 'SYP', true, 13000, 'USD'
 )
 on conflict (id) do update set

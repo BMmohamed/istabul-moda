@@ -50,3 +50,6 @@ next-env.d.ts
 
 # local Claude settings
 .claude/settings.local.json
+
+# processed seed images live in Supabase Storage (store-media)
+/public/products/
