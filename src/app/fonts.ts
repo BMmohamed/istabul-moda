@@ -12,6 +12,9 @@ export const jakarta = Plus_Jakarta_Sans({
   weight: ["400", "600", "700"],
   variable: "--font-jakarta",
   display: "swap",
+  // Only English pages use it: don't force-download it on Arabic (default) pages.
+  // The browser still fetches it on demand as soon as CSS needs it.
+  preload: false,
 });
 
 export const cormorant = Cormorant_Garamond({
@@ -19,6 +22,8 @@ export const cormorant = Cormorant_Garamond({
   weight: ["500"],
   variable: "--font-cormorant",
   display: "swap",
+  // Decorative eyebrow only: load on demand instead of competing with the hero image.
+  preload: false,
 });
 
 export const fontVariables = `${cairo.variable} ${jakarta.variable} ${cormorant.variable}`;

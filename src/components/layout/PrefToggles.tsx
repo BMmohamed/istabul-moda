@@ -14,7 +14,7 @@ export function LanguageToggle({ className = "" }: { className?: string }) {
       aria-label={`${t.lang.label}: ${t.lang.switchTo}`}
       title={t.lang.switchTo}
       disabled={pending}
-      className={`relative grid h-10 min-w-10 place-items-center px-1 font-latin text-sm font-semibold tracking-wide text-white disabled:opacity-60 ${className}`}
+      className={`relative grid h-10 min-w-10 place-items-center px-1 text-sm font-semibold tracking-wide text-white disabled:opacity-60 ${className}`}
     >
       <span className="border-b-2 border-accent pb-0.5">{t.lang.short}</span>
     </button>

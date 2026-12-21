@@ -81,7 +81,7 @@ export function ProductDetail({
         {subtitle && <p className="mt-1.5 text-sm text-muted">{subtitle}</p>}
         {product.sku && (
           <p className="mt-1 text-xs text-muted">
-            {t.product.sku}: <span className="font-latin tabular-nums">{product.sku}</span>
+            {t.product.sku}: <span className="tabular-nums" dir="ltr">{product.sku}</span>
           </p>
         )}
 

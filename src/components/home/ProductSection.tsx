@@ -40,9 +40,9 @@ export function ProductSection({
         </div>
       ) : (
         <ul className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 md:gap-x-4 lg:grid-cols-4">
-          {page.items.map((p, i) => (
+          {page.items.map((p) => (
             <li key={p.id} className="min-w-0">
-              <ProductCard product={p} priority={i < 4} />
+              <ProductCard product={p} />
             </li>
           ))}
         </ul>
