@@ -9,7 +9,7 @@ import { z } from "zod";
  * Never called from the storefront; results are saved once into *_en columns.
  */
 
-export const TRANSLATE_MODEL = "gemini-2.5-flash";
+export const TRANSLATE_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
 export class TranslateError extends Error {
   constructor(
