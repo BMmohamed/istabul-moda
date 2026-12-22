@@ -338,6 +338,26 @@ export function ProductEditor({
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
           {!product && <ProductImport categories={categories} onApply={applyImport} />}
+          {/* Prices change often at the start, so this section sits at the top. */}
+          <Section title={t.editor.pricing}>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <TextField
+                label={`${t.editor.basePrice} (${cur})`}
+                type="number"
+                inputMode="decimal"
+                value={f.base_price}
+                onChange={(v) => set("base_price", v)}
+                error={fieldError("base_price")}
+                required
+              />
+              <TextField label={`${t.editor.compareAt} (${cur})`} type="number" inputMode="decimal" value={f.compare_at_price} onChange={(v) => set("compare_at_price", v)} hint={t.common.optional} />
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <Toggle label={t.editor.inStock} checked={f.in_stock} onChange={(v) => set("in_stock", v)} />
+              <Toggle label={t.editor.active} checked={f.is_active} onChange={(v) => set("is_active", v)} />
+              <Toggle label={t.editor.featured} checked={f.is_featured} onChange={(v) => set("is_featured", v)} />
+            </div>
+          </Section>
           <Section title={t.editor.basics}>
             <TextField label={t.editor.nameAr} value={f.name_ar} onChange={(v) => syncSlug({ name_ar: v })} error={fieldError("name_ar")} required />
             <TextField label={t.editor.subtitleAr} value={f.subtitle_ar} onChange={(v) => set("subtitle_ar", v)} />
@@ -533,21 +553,6 @@ export function ProductEditor({
         </div>
 
         <div className="space-y-5">
-          <Section title={t.editor.pricing}>
-            <TextField
-              label={`${t.editor.basePrice} (${cur})`}
-              type="number"
-              inputMode="decimal"
-              value={f.base_price}
-              onChange={(v) => set("base_price", v)}
-              error={fieldError("base_price")}
-              required
-            />
-            <TextField label={`${t.editor.compareAt} (${cur})`} type="number" inputMode="decimal" value={f.compare_at_price} onChange={(v) => set("compare_at_price", v)} hint={t.common.optional} />
-            <Toggle label={t.editor.inStock} checked={f.in_stock} onChange={(v) => set("in_stock", v)} />
-            <Toggle label={t.editor.active} checked={f.is_active} onChange={(v) => set("is_active", v)} />
-            <Toggle label={t.editor.featured} checked={f.is_featured} onChange={(v) => set("is_featured", v)} />
-          </Section>
           <Section title={t.products.category}>
             <SelectField
               label={t.products.category}
