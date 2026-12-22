@@ -335,7 +335,7 @@ export function ProductEditor({
         </p>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
           {!product && <ProductImport categories={categories} onApply={applyImport} />}
           <Section title={t.editor.basics}>
@@ -383,7 +383,7 @@ export function ProductEditor({
             <ul className="space-y-3">
               {f.colors.map((c, i) => (
                 <li key={i} className="space-y-3 border border-line bg-surface p-3">
-                  <div className="grid gap-2 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
                     <label className="grid size-11 cursor-pointer place-items-center border border-line bg-card" title="HEX">
                       <span className="size-7 rounded-full ring-1 ring-line" style={{ background: c.hex }} />
                       <input type="color" value={c.hex} onChange={(e) => setColor(i, { hex: e.target.value })} className="sr-only" />
@@ -451,7 +451,7 @@ export function ProductEditor({
             <ul className="space-y-3">
               {f.sizes.map((s, i) => (
                 <li key={i} className="space-y-2 border border-line bg-surface p-3">
-                  <div className="grid gap-2 sm:grid-cols-[7rem_minmax(0,1fr)_8rem_auto] sm:items-end">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-[7rem_minmax(0,1fr)_8rem_auto] sm:items-end">
                     <TextField label={t.editor.sizeLabel} value={s.label_ar} onChange={(v) => setSize(i, { label_ar: v })} error={fieldError(`sizes.${i}.label_ar`)} />
                     <TextField label={t.editor.sizeDetail} value={s.detail_ar ?? ""} onChange={(v) => setSize(i, { detail_ar: v })} />
                     <TextField
@@ -469,7 +469,7 @@ export function ProductEditor({
                       </button>
                     </div>
                   </div>
-                  <div className="grid gap-2 sm:grid-cols-2" dir="ltr">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" dir="ltr">
                     <TextField label={t.editor.sizeLabelEn} value={s.label_en ?? ""} onChange={(v) => setSize(i, { label_en: v })} dir="ltr" />
                     <TextField label={t.editor.sizeDetailEn} value={s.detail_en ?? ""} onChange={(v) => setSize(i, { detail_en: v })} dir="ltr" />
                   </div>
@@ -490,7 +490,7 @@ export function ProductEditor({
           <Section title={t.editor.specs}>
             <div className="divide-y divide-line border border-line">
               {SPEC_KEYS.map((k) => (
-                <div key={k} className="grid gap-2 p-3 sm:grid-cols-[8rem_minmax(0,1fr)_minmax(0,1fr)] sm:items-center">
+                <div key={k} className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-[8rem_minmax(0,1fr)_minmax(0,1fr)] sm:items-center">
                   <span className="text-sm font-semibold">{t.editor.spec[k]}</span>
                   <input
                     aria-label={t.editor.spec[k]}
@@ -512,7 +512,7 @@ export function ProductEditor({
           </Section>
 
           <Section title={t.editor.sizeGuide}>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <label className="flex min-h-11 items-center gap-2 border border-line px-3 text-sm">
                 <input type="radio" checked={!f.size_guide} onChange={() => set("size_guide", null)} className="size-4 accent-[var(--color-ink)]" />
                 {t.editor.useCategoryGuide}

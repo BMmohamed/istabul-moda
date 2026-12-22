@@ -56,7 +56,7 @@ export default async function AdminDashboard() {
         })}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <section className="border border-line bg-card lg:col-span-2">
           <header className="flex items-center justify-between border-b border-line px-4 py-3">
             <h2 className="font-bold">{at.dash.recent}</h2>

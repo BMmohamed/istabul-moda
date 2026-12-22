@@ -34,7 +34,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
         </div>
       </div>
 
-      <form method="get" className="grid gap-2 border border-line bg-card p-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_auto]">
+      <form method="get" className="grid grid-cols-1 gap-2 border border-line bg-card p-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_auto]">
         <div className="relative min-w-0 sm:col-span-2 lg:col-span-1">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
           <input name="q" defaultValue={query.q} placeholder={at.products.search} className={`${inputCls} ps-9`} />

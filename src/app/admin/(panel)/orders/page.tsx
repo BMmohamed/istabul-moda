@@ -56,7 +56,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
         <p className="text-sm text-muted tabular-nums">{at.common.results(result.total)}</p>
       </div>
 
-      <form method="get" className="grid gap-2 border border-line bg-card p-3 sm:grid-cols-[1fr_auto_auto_auto]">
+      <form method="get" className="grid grid-cols-1 gap-2 border border-line bg-card p-3 sm:grid-cols-[1fr_auto_auto_auto]">
         <div className="relative min-w-0">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
           <input name="q" defaultValue={query.q} placeholder={at.orders.search} className={`${inputCls} ps-9`} />

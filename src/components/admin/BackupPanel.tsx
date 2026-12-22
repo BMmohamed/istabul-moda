@@ -60,7 +60,7 @@ export function BackupPanel() {
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-bold">{t.backup.title}</h1>
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Section title={t.backup.export}>
           <p className="text-sm text-muted">{t.backup.exportHint}</p>
           <a href="/api/admin/backup/export" className={btnPrimary} download>

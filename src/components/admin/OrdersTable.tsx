@@ -39,7 +39,7 @@ export function OrdersTable({ orders }: { orders: AdminOrderView[] }) {
         {orders.map((o) => {
           const status = statusOverride[o.id] ?? o.status;
           return (
-            <li key={o.id} className="grid gap-3 p-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto_auto] md:items-center md:px-4">
+            <li key={o.id} className="grid grid-cols-1 gap-3 p-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto_auto] md:items-center md:px-4">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-latin text-base font-bold tabular-nums" dir="ltr">

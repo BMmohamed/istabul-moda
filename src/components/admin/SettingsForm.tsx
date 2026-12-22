@@ -66,7 +66,7 @@ export function SettingsForm({ initial }: { initial: StoreSettings }) {
   return (
     <div className="space-y-5 pb-24">
       <h1 className="text-2xl font-bold">{t.settings.title}</h1>
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Section title={t.settings.identity}>
           {texts.map((p) => (
             <TextField key={p.arKey} label={p.arLabel} value={str(p.arKey)} onChange={(v) => set(p.arKey, v as never)} error={err(p.arKey)} />
@@ -76,7 +76,7 @@ export function SettingsForm({ initial }: { initial: StoreSettings }) {
               <TextField key={p.enKey} label={p.enLabel} value={str(p.enKey)} dir="ltr" onChange={(v) => set(p.enKey, v as never)} />
             ))}
           </EnglishFields>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <SingleImage label={t.settings.logo} value={f.logo_url} onChange={(v) => v && set("logo_url", v)} folder="brand" maxWidth={512} allowClear={false} />
             <SingleImage label={t.settings.hero} value={f.hero_image_url ?? null} onChange={(v) => set("hero_image_url", v)} folder="hero" aspect="aspect-[4/5]" maxWidth={1600} />
           </div>
