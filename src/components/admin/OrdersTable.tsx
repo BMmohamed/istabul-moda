@@ -77,15 +77,14 @@ export function OrdersTable({ orders }: { orders: AdminOrderView[] }) {
   );
 }
 
-/** pending → confirmed → shipped (courier) → arrived (city) → delivered. */
-const FLOW: OrderStatus[] = ["pending", "confirmed", "shipped", "arrived", "delivered"];
+/** pending → confirmed → shipping → delivered. (Legacy «arrived» orders are treated as «shipping».) */
+const FLOW: OrderStatus[] = ["pending", "confirmed", "shipped", "delivered"];
 
 /** Colour of the button that moves the order to its NEXT step. */
 const NEXT_BTN: Partial<Record<OrderStatus, string>> = {
   pending: "border-accent bg-accent text-white hover:bg-accent/90",
-  confirmed: "border-violet-700 bg-violet-700 text-white hover:bg-violet-800",
-  shipped: "border-amber-600 bg-amber-600 text-white hover:bg-amber-700",
-  arrived: "border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800",
+  confirmed: "border-amber-600 bg-amber-600 text-white hover:bg-amber-700",
+  shipped: "border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800",
 };
 
 function StatusStepper({ id, code, value, onChanged }: { id: string; code: string; value: OrderStatus; onChanged: (s: OrderStatus) => void }) {
@@ -94,7 +93,8 @@ function StatusStepper({ id, code, value, onChanged }: { id: string; code: strin
   const router = useRouter();
   const [pending, start] = useTransition();
 
-  const idx = FLOW.indexOf(value);
+  const step: OrderStatus = value === "arrived" ? "shipped" : value;
+  const idx = FLOW.indexOf(step);
   const next = idx >= 0 && idx < FLOW.length - 1 ? FLOW[idx + 1] : null;
   const prev = value === "cancelled" ? "pending" : idx > 0 ? FLOW[idx - 1] : null;
   const canCancel = value !== "cancelled" && value !== "delivered";
@@ -122,10 +122,10 @@ function StatusStepper({ id, code, value, onChanged }: { id: string; code: strin
           type="button"
           disabled={pending}
           onClick={() => go(next)}
-          className={`flex min-h-11 items-center justify-center gap-2 border px-3 text-sm font-bold ${NEXT_BTN[value]}`}
+          className={`flex min-h-11 items-center justify-center gap-2 border px-3 text-sm font-bold ${NEXT_BTN[step]}`}
         >
           <Check className="size-4" />
-          {t.orders.nextStep[value as keyof typeof t.orders.nextStep]}
+          {t.orders.nextStep[step as keyof typeof t.orders.nextStep]}
         </button>
       ) : value === "delivered" ? (
         <p className="flex min-h-11 items-center justify-center gap-2 border border-emerald-300 bg-emerald-50 px-3 text-sm font-bold text-emerald-800">

@@ -28,7 +28,7 @@ export default async function AdminDashboard() {
     { label: at.dash.revenueTotal, value: money(stats.revenue_total) },
   ];
 
-  const statuses = ["pending", "confirmed", "shipped", "arrived", "delivered", "cancelled"] as const;
+  const statuses = ["pending", "confirmed", "shipped", "delivered", "cancelled"] as const;
 
   return (
     <div className="space-y-6">

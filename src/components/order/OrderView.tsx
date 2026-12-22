@@ -58,7 +58,7 @@ type Notice =
   | { kind: "locked" }
   | null;
 
-const STEPS: Status[] = ["pending", "confirmed", "shipped", "arrived", "delivered"];
+const STEPS: Status[] = ["pending", "confirmed", "shipped", "delivered"];
 
 export function OrderView({ code }: { code: string }) {
   const { t, locale, pick } = usePrefs();
@@ -259,7 +259,7 @@ function OrderDetails({
 }) {
   const { t, locale } = usePrefs();
   const cancelled = order.status === "cancelled";
-  const reached = STEPS.indexOf(order.status);
+  const reached = STEPS.indexOf(order.status === "arrived" ? "shipped" : order.status);
   const date = new Intl.DateTimeFormat(locale === "ar" ? "ar-SY-u-nu-latn" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(
     new Date(order.created_at),
   );
@@ -280,7 +280,7 @@ function OrderDetails({
           </span>
         </div>
         {!cancelled && (
-          <ol className="mt-4 grid grid-cols-5 gap-1.5" aria-label={t.order.status}>
+          <ol className="mt-4 grid grid-cols-4 gap-1.5" aria-label={t.order.status}>
             {STEPS.map((s, i) => (
               <li key={s} className="min-w-0">
                 <div className={`h-1 ${i <= reached ? "bg-ink" : "bg-line"}`} />

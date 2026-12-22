@@ -168,8 +168,8 @@ export const en: Dict = {
     statuses: {
       pending: "Awaiting confirmation",
       confirmed: "Confirmed",
-      shipped: "With the courier",
-      arrived: "Arrived in your city",
+      shipped: "Shipping",
+      arrived: "Shipping",
       delivered: "Delivered",
       cancelled: "Cancelled",
     },
