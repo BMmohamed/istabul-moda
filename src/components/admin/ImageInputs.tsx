@@ -13,10 +13,16 @@ export function ImagesManager({
   onChange,
   folder,
   onUploaded,
+  colors,
+  onAssignColor,
 }: {
   images: string[];
   onChange: (next: string[]) => void;
   folder: string;
+  /** Product colors: shows a "which color is this photo?" picker under each photo. */
+  colors?: { name_ar: string; hex: string; image_index?: number | null }[];
+  /** colorIndex = null clears the photo's color. */
+  onAssignColor?: (imageIndex: number, colorIndex: number | null) => void;
   /** Called after each upload with the ORIGINAL file name (used to link colors to photos). */
   onUploaded?: (originalName: string, url: string) => void;
 }) {
@@ -72,6 +78,28 @@ export function ImagesManager({
                 <ChevronLeft className="size-4 ltr:rotate-180" />
               </button>
             </div>
+            {colors && onAssignColor && colors.length > 0 && (
+              <div className="flex items-center gap-1 border-t border-line bg-card px-1">
+                <span
+                  aria-hidden
+                  className="size-3 shrink-0 rounded-full ring-1 ring-line"
+                  style={{ background: colors.find((c) => c.image_index === i)?.hex ?? "transparent" }}
+                />
+                <select
+                  aria-label={t.editor.colors}
+                  value={String(colors.findIndex((c) => c.image_index === i))}
+                  onChange={(e) => onAssignColor(i, e.target.value === "-1" ? null : Number(e.target.value))}
+                  className="min-h-9 w-full min-w-0 bg-transparent text-xs outline-none"
+                >
+                  <option value="-1">{t.common.none}</option>
+                  {colors.map((c, k) => (
+                    <option key={k} value={k}>
+                      {c.name_ar || `#${k + 1}`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </li>
         ))}
         {Array.from({ length: busy }).map((_, i) => (

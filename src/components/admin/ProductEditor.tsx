@@ -350,7 +350,18 @@ export function ProductEditor({
           </Section>
 
           <Section title={t.editor.images}>
-            <ImagesManager images={f.images} onChange={(v) => set("images", v)} folder={`products/${f.slug || "new"}`} onUploaded={onImageUploaded} />
+            <ImagesManager images={f.images} onChange={(v) => set("images", v)} folder={`products/${f.slug || "new"}`}
+              onUploaded={onImageUploaded}
+              colors={f.colors}
+              onAssignColor={(imageIndex, colorIndex) =>
+                set(
+                  "colors",
+                  f.colors.map((c, k) =>
+                    k === colorIndex ? { ...c, image_index: imageIndex } : c.image_index === imageIndex ? { ...c, image_index: null } : c,
+                  ),
+                )
+              }
+            />
           </Section>
 
           <Section
