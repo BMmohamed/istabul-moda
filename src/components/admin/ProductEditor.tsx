@@ -1,18 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ExternalLink, Languages, Plus, Save, Trash2, X } from "lucide-react";
 import { deleteProduct, saveProduct } from "@/app/admin/actions";
 import { usePrefs } from "@/components/providers/PrefsProvider";
 import { useToast } from "@/components/providers/ToastProvider";
+import { fileKey, type ImportedFields } from "@/lib/admin/product-import";
 import { applyProductTexts, collectProductTexts } from "@/lib/admin/translation-keys";
 import { requestTranslation, slugify } from "@/lib/admin/translate-client";
 import { currencyLabel } from "@/lib/currency";
 import type { ProductInput } from "@/lib/schemas/admin";
 import type { Category, Product, ProductColor, ProductSize, ProductSpecs, SizeGuide, SpecKey } from "@/types/store";
 import { ImagesManager } from "./ImageInputs";
+import { ProductImport } from "./ProductImport";
 import { DEFAULT_GUIDE, SizeGuideBuilder } from "./SizeGuideBuilder";
 import {
   EnglishFields,
@@ -235,11 +237,6 @@ export function ProductEditor({
     });
   };
 
-  const imageOptions = useMemo(
-    () => [{ value: "", label: t.common.none }, ...f.images.map((_, i) => ({ value: String(i), label: `#${i}` }))],
-    [f.images, t.common.none],
-  );
-
   const setColor = (i: number, patch: Partial<ProductColor>) => set("colors", f.colors.map((c, k) => (k === i ? { ...c, ...patch } : c)));
   const setSize = (i: number, patch: Partial<FormState["sizes"][number]>) => set("sizes", f.sizes.map((s, k) => (k === i ? { ...s, ...patch } : s)));
   const preset = (kind: "letters" | "jeans" | "one") => {
@@ -250,6 +247,61 @@ export function ProductEditor({
           ? ["28", "30", "32", "34", "36"].map((w) => ({ label_ar: w, label_en: w, detail_ar: null, detail_en: null, price_usd: "", in_stock: true }))
           : [{ label_ar: "مقاس حر", label_en: "One Size", detail_ar: null, detail_en: null, price_usd: "", in_stock: true }];
     set("sizes", rows);
+  };
+
+  /* AI import: colors are linked to photos by ORIGINAL file name, in any upload order. */
+  const uploadedByName = useRef<Record<string, string>>({});
+  const pendingColorFiles = useRef<Record<string, string>>({});
+
+  const linkColor = (colorName: string, url: string) =>
+    setF((s) => {
+      const idx = s.images.indexOf(url);
+      if (idx < 0) return s;
+      return { ...s, colors: s.colors.map((c) => (c.name_ar === colorName ? { ...c, image_index: idx } : c)) };
+    });
+
+  const onImageUploaded = (originalName: string, url: string) => {
+    const key = fileKey(originalName);
+    uploadedByName.current[key] = url;
+    for (const [colorName, wanted] of Object.entries(pendingColorFiles.current)) {
+      if (wanted !== key) continue;
+      delete pendingColorFiles.current[colorName];
+      linkColor(colorName, url);
+    }
+  };
+
+  const applyImport = (d: ImportedFields): string[] => {
+    const notes: string[] = [];
+    pendingColorFiles.current = {};
+    const colors: ProductColor[] = d.colors.map(({ image_file, ...c }) => {
+      if (!image_file) return c;
+      const key = fileKey(image_file);
+      const url = uploadedByName.current[key];
+      const idx = url ? f.images.indexOf(url) : -1;
+      if (idx >= 0) return { ...c, image_index: idx };
+      pendingColorFiles.current[c.name_ar] = key;
+      return c;
+    });
+    const waiting = colors.filter((c) => pendingColorFiles.current[c.name_ar]).map((c) => c.name_ar);
+    if (waiting.length) notes.push(`${t.editor.import.pendingImages} ${waiting.join("، ")}`);
+    setF((s) => {
+      const next: FormState = {
+        ...s,
+        name_ar: d.name_ar ?? s.name_ar,
+        name_en: d.name_en ?? s.name_en,
+        subtitle_ar: d.subtitle_ar ?? s.subtitle_ar,
+        subtitle_en: d.subtitle_en ?? s.subtitle_en,
+        description_ar: d.description_ar ?? s.description_ar,
+        description_en: d.description_en ?? s.description_en,
+        category_id: d.category_id ?? s.category_id,
+        colors: colors.length ? colors : s.colors,
+        sizes: d.sizes.length ? d.sizes.map((z) => ({ ...z, price_usd: "", in_stock: true })) : s.sizes,
+        specs: Object.keys(d.specs).length ? d.specs : s.specs,
+      };
+      if (!slugTouched) next.slug = slugify(next.name_en, next.sku);
+      return next;
+    });
+    return notes;
   };
 
   const busy = saving || translating;
@@ -285,6 +337,7 @@ export function ProductEditor({
 
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
+          {!product && <ProductImport categories={categories} onApply={applyImport} />}
           <Section title={t.editor.basics}>
             <TextField label={t.editor.nameAr} value={f.name_ar} onChange={(v) => syncSlug({ name_ar: v })} error={fieldError("name_ar")} required />
             <TextField label={t.editor.subtitleAr} value={f.subtitle_ar} onChange={(v) => set("subtitle_ar", v)} />
@@ -297,7 +350,7 @@ export function ProductEditor({
           </Section>
 
           <Section title={t.editor.images}>
-            <ImagesManager images={f.images} onChange={(v) => set("images", v)} folder={`products/${f.slug || "new"}`} />
+            <ImagesManager images={f.images} onChange={(v) => set("images", v)} folder={`products/${f.slug || "new"}`} onUploaded={onImageUploaded} />
           </Section>
 
           <Section
@@ -318,25 +371,50 @@ export function ProductEditor({
             {f.colors.length === 0 && <p className="text-sm text-muted">{t.common.none}</p>}
             <ul className="space-y-3">
               {f.colors.map((c, i) => (
-                <li key={i} className="grid gap-2 border border-line bg-surface p-3 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_7rem_auto] sm:items-end">
-                  <label className="grid size-11 cursor-pointer place-items-center border border-line bg-card" title="HEX">
-                    <span className="size-7 rounded-full ring-1 ring-line" style={{ background: c.hex }} />
-                    <input type="color" value={c.hex} onChange={(e) => setColor(i, { hex: e.target.value })} className="sr-only" />
-                  </label>
-                  <TextField label={t.editor.colorName} value={c.name_ar} onChange={(v) => setColor(i, { name_ar: v })} error={fieldError(`colors.${i}.name_ar`)} />
-                  <TextField label={t.editor.colorNameEn} value={c.name_en ?? ""} onChange={(v) => setColor(i, { name_en: v })} dir="ltr" />
-                  <SelectField
-                    label={t.editor.colorImage}
-                    value={c.image_index == null ? "" : String(c.image_index)}
-                    onChange={(v) => setColor(i, { image_index: v === "" ? null : Number(v) })}
-                    options={imageOptions}
-                  />
-                  <div className="flex items-center gap-1">
-                    <Toggle label={t.products.inStock} checked={c.in_stock} onChange={(v) => setColor(i, { in_stock: v })} />
-                    <button type="button" onClick={() => set("colors", f.colors.filter((_, k) => k !== i))} className={`${btnIcon} text-red-700`} aria-label={t.common.remove}>
-                      <X className="size-4" />
-                    </button>
+                <li key={i} className="space-y-3 border border-line bg-surface p-3">
+                  <div className="grid gap-2 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+                    <label className="grid size-11 cursor-pointer place-items-center border border-line bg-card" title="HEX">
+                      <span className="size-7 rounded-full ring-1 ring-line" style={{ background: c.hex }} />
+                      <input type="color" value={c.hex} onChange={(e) => setColor(i, { hex: e.target.value })} className="sr-only" />
+                    </label>
+                    <TextField label={t.editor.colorName} value={c.name_ar} onChange={(v) => setColor(i, { name_ar: v })} error={fieldError(`colors.${i}.name_ar`)} />
+                    <TextField label={t.editor.colorNameEn} value={c.name_en ?? ""} onChange={(v) => setColor(i, { name_en: v })} dir="ltr" />
+                    <div className="flex items-center gap-1">
+                      <Toggle label={t.products.inStock} checked={c.in_stock} onChange={(v) => setColor(i, { in_stock: v })} />
+                      <button type="button" onClick={() => set("colors", f.colors.filter((_, k) => k !== i))} className={`${btnIcon} text-red-700`} aria-label={t.common.remove}>
+                        <X className="size-4" />
+                      </button>
+                    </div>
                   </div>
+                  {f.images.length > 0 && (
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold text-muted">{t.editor.colorImage}</p>
+                      <div className="flex gap-2 overflow-x-auto pb-1">
+                        <button
+                          type="button"
+                          onClick={() => setColor(i, { image_index: null })}
+                          aria-pressed={c.image_index == null}
+                          className={`grid h-16 w-12 shrink-0 place-items-center border text-xs ${c.image_index == null ? "border-2 border-ink font-bold" : "border-line text-muted"}`}
+                        >
+                          {t.common.none}
+                        </button>
+                        {f.images.map((src, k) => (
+                          <button
+                            key={src}
+                            type="button"
+                            onClick={() => setColor(i, { image_index: k })}
+                            aria-pressed={c.image_index === k}
+                            aria-label={`#${k}`}
+                            className={`relative h-16 w-12 shrink-0 overflow-hidden bg-product ${c.image_index === k ? "border-2 border-ink" : "border border-line"}`}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={src} alt="" className="size-full object-cover" loading="lazy" />
+                            <span className="absolute start-0 top-0 bg-ink/80 px-1 text-[10px] font-bold text-white tabular-nums">{k}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

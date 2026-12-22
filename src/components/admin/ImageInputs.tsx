@@ -8,7 +8,18 @@ import { isImageFile } from "@/lib/image-compress";
 import { btnOutline, useAdminT } from "./ui";
 
 /** Multi-image gallery uploader (compress → store-media), reorder + remove. */
-export function ImagesManager({ images, onChange, folder }: { images: string[]; onChange: (next: string[]) => void; folder: string }) {
+export function ImagesManager({
+  images,
+  onChange,
+  folder,
+  onUploaded,
+}: {
+  images: string[];
+  onChange: (next: string[]) => void;
+  folder: string;
+  /** Called after each upload with the ORIGINAL file name (used to link colors to photos). */
+  onUploaded?: (originalName: string, url: string) => void;
+}) {
   const t = useAdminT();
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
@@ -24,6 +35,7 @@ export function ImagesManager({ images, onChange, folder }: { images: string[]; 
         const url = await uploadAdminImage(file, folder);
         current = [...current, url];
         onChange(current);
+        onUploaded?.(file.name, url);
       } catch (e) {
         toast(`${t.common.error} (${e instanceof Error ? e.message : "upload"})`);
       }
