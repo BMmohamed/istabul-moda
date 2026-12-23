@@ -107,6 +107,34 @@ export const listCategories = unstable_cache(
   { tags: [CATALOG_TAGS.categories], revalidate: 3600 },
 );
 
+/**
+ * Homepage category cards, keyed by slug. Only categories with at least one active product are
+ * listed; the image is the admin's category image, else the newest product photo.
+ */
+export const listCategoryCovers = unstable_cache(
+  async (): Promise<Record<string, string | null>> => {
+    const categories = await listCategories();
+    const covers = await Promise.all(
+      categories.map(async (c) => {
+        const { data, error } = await supabaseServer()
+          .from("products")
+          .select("images")
+          .eq("category_id", c.id)
+          .eq("is_active", true)
+          .order("created_at", { ascending: false })
+          .order("sort_order")
+          .limit(1);
+        if (error) throw dbError("listCategoryCovers", error);
+        if (!data?.length) return null;
+        return [c.slug, c.image_url || (data[0].images as string[])?.[0] || null] as const;
+      }),
+    );
+    return Object.fromEntries(covers.filter((e) => e !== null));
+  },
+  ["catalog:category-covers"],
+  { tags: [CATALOG_TAGS.categories, CATALOG_TAGS.products], revalidate: 3600 },
+);
+
 const SIZE_ORDER = ["S", "M", "L", "XL"];
 
 /** Distinct size labels in stock across the catalog (for the size filter). */

@@ -31,11 +31,6 @@ export const en: Dict = {
     inStock: "In stock only",
     reset: "Reset",
   },
-  lookbook: {
-    title: "Discover the atelier",
-    sets: "Everyday sets",
-    dresses: "Elevated pieces",
-  },
   grid: {
     newArrivals: "New arrivals",
     results: "Search results",

@@ -1,12 +1,12 @@
 import { mediaUrl } from "@/lib/media";
 import type { Metadata } from "next";
 import { CategoryStrip } from "@/components/home/CategoryStrip";
-import { Lookbook, ShopTheLook, TrustSection, WhatsAppInquiry } from "@/components/home/Editorial";
+import { ShopTheLook, TrustSection, WhatsAppInquiry } from "@/components/home/Editorial";
 import { Hero } from "@/components/home/Hero";
 import { ProductSection } from "@/components/home/ProductSection";
 import { SearchFilters } from "@/components/home/SearchFilters";
 import { pickLocale } from "@/i18n";
-import { listCategories, listProducts, listSizeOptions, parseProductQuery } from "@/lib/catalog";
+import { listCategories, listCategoryCovers, listProducts, listSizeOptions, parseProductQuery } from "@/lib/catalog";
 import { getPrefs } from "@/lib/prefs";
 import { hasActiveFilters } from "@/lib/query-url";
 import { clip, ogAlternate, ogLocale } from "@/lib/seo";
@@ -51,9 +51,10 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function HomePage({ searchParams }: { searchParams: SearchParams }) {
   const query = parseProductQuery(await searchParams);
-  const [{ t, locale, settings }, categories, sizes, page] = await Promise.all([
+  const [{ t, locale, settings }, categories, covers, sizes, page] = await Promise.all([
     getPrefs(),
     listCategories(),
+    listCategoryCovers(),
     listSizeOptions(),
     // Server-side pagination: pages 1..N rendered for "Load more".
     listProducts(query, { cumulative: true }),
@@ -71,10 +72,9 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
     <>
       <Hero t={t} locale={locale} settings={settings} />
       <div id="shop" className="scroll-mt-16">
-        <CategoryStrip t={t} locale={locale} categories={categories} query={query} />
+        <CategoryStrip t={t} locale={locale} categories={categories} covers={covers} query={query} />
         <SearchFilters query={query} sizes={sizes} />
       </div>
-      {!filtered && !query.cat && <Lookbook t={t} />}
       <ProductSection t={t} title={title} page={page} query={query} />
       {!filtered && <ShopTheLook t={t} />}
       <TrustSection t={t} />

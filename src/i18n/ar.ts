@@ -29,11 +29,6 @@ export const ar = {
     inStock: "المتوفر فقط",
     reset: "إعادة الضبط",
   },
-  lookbook: {
-    title: "اكتشفي الأتيليه",
-    sets: "أطقم يومية",
-    dresses: "أزياء راقية",
-  },
   grid: {
     newArrivals: "وصل حديثاً",
     results: "نتائج البحث",

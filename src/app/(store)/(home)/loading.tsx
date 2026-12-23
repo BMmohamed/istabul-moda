@@ -8,9 +8,9 @@ export default function HomeLoading() {
       <span className="sr-only">Loading… / جارٍ التحميل…</span>
       <div className="h-[min(72svh,640px)] min-h-[420px] animate-pulse bg-ink md:h-[560px]" />
       <div className="border-b border-line bg-card">
-        <div className="mx-auto flex max-w-7xl gap-6 overflow-hidden px-4 py-4">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <span key={i} className="h-4 w-16 shrink-0 animate-pulse bg-mist" />
+        <div className="mx-auto flex max-w-7xl gap-3 overflow-hidden px-4 py-3 md:justify-center md:py-5">
+          {Array.from({ length: 7 }).map((_, i) => (
+            <span key={i} className="aspect-[3/4] w-26 shrink-0 animate-pulse bg-product md:w-36" />
           ))}
         </div>
       </div>

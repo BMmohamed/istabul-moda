@@ -53,14 +53,12 @@ Logo palette (for favicon/OG only): navy `#010E1F` / `#03132A`, royal blue `#004
 - **All real product photos are 1790×2240 = exactly 4:5 portrait** (except `photos/موديل 9` jeans: ~809×1080 ≈ 3:4, staged on racks).
 - Product cards & PDP main gallery: `aspect-[4/5]`, `object-cover`, bg `product-bg`. (Reference cards measure ≈3:4 and PDP ≈2:3, but those crops would cut sleeves off the flat-lay real photos → 4:5 wins.)
 - Cart line thumbnail: `48×60` (4:5). PDP thumbnails row: 3 visible, `aspect-[4/5]`, active = 2px `accent` border.
-- Lookbook tiles: `aspect-[3/4]` with bottom `ink` gradient + white caption.
 
 ### 2.5 Component notes (from `reference/`)
 - **Header (sticky, `bg-ink`, h≈64px):** RTL order start→end: ☰ menu, 🔍 search | centered: circular logo (40px, `photos/logo.jpeg` with `rounded-full` + 1px accent ring) + store name (white, `font-bold text-lg`, truncates on 320px) with sky subtitle «أزياء تركية» below | end: language toggle `AR/EN` (white `text-sm font-semibold`, 2px `accent` underline on active) + bag icon with `accent-bright` count badge.
 - **PDP header (minimal):** back arrow at start, centered logo + name, heart at end.
 - **Hero:** full-bleed photo, `ink` gradient from bottom (`from-ink via-ink/60 to-transparent`), content anchored bottom-start: serif eyebrow (light grey), white bold 2-line title, outlined CTA (`border border-accent text-white`, sharp corners, arrow icon pointing toward reading direction). Layering: image/overlay `z-0`, content `z-10` (never negative z-index).
-- **Category strip:** white bar, horizontally scrollable text tabs (`text-sm`), active tab = `ink` + 2px `ink` underline; inactive = `text-muted`. Bottom 1px `line` border. Default tab «الكل / All».
-- **Lookbook:** 2-col tiles with caption (e.g., «أزياء راقية», «أناقة يومية») + eyebrow `LOOKBOOK`.
+- **Category strip:** white bar of horizontally scrollable photo cards (`aspect-[3/4]`, `w-26` mobile / `w-36` desktop) with bottom `ink` gradient + white centered name; active card = 3px `accent` frame. Image = category `image_url`, else its newest product photo. «الكل / All» is a solid `ink` card with a grid icon. Categories with no active product are hidden from the strip. Bottom 1px `line` border.
 - **Product card:** borderless; image on `product-bg`; outline heart icon at top-end corner (no circle bg); floating square `+` button (32px, white, 1px `line` border) at bottom-end of image; below: name (`ink`, semibold, 1 line clamp), price (`text-muted`, tabular), up to 4 color dots (12px, selected dot has 2px ring with gap). Grid: 2 cols mobile / 3 tablet / 4 desktop, gap `12px`/`16px`.
 - **Shop the Look:** full-width lifestyle photo + white bar «إطلالة … — 3 قطع» with outlined «استعرضي القطع» button.
 - **Floating cart pill:** fixed bottom, `end-4`, `rounded-full bg-ink text-white`, 1px `accent` border, bag icon + «السلة (2) • 240$». Hidden when cart empty.

@@ -6,33 +6,6 @@ import type { Dict } from "@/i18n";
 import { whatsappHref } from "@/lib/query-url";
 import { SectionHeader } from "./ProductSection";
 
-export function Lookbook({ t }: { t: Dict }) {
-  const tiles = [
-    { href: "/?cat=dresses#shop", label: t.lookbook.dresses, img: mediaUrl("products/draped-off-shoulder-midi-dress/03.webp") },
-    { href: "/?cat=sets#shop", label: t.lookbook.sets, img: mediaUrl("products/satin-panel-hoodie-set/02.webp") },
-  ];
-  return (
-    <section className="mx-auto max-w-7xl px-4 pt-6 md:pt-10">
-      <SectionHeader title={t.lookbook.title} aside={<span className="eyebrow">Lookbook</span>} />
-      <div className="grid grid-cols-2 gap-3 md:gap-4">
-        {tiles.map((tile) => (
-          <Link key={tile.href} href={tile.href} className="group relative block aspect-[3/4] overflow-hidden bg-product md:aspect-[4/3]">
-            <Image
-              src={tile.img}
-              alt=""
-              fill
-              sizes="(min-width: 768px) 50vw, 50vw"
-              className="z-0 object-cover transition-transform duration-700 group-hover:scale-[1.04]"
-            />
-            <div className="absolute inset-0 z-0 bg-linear-to-t from-ink/85 via-ink/10 to-transparent" />
-            <span className="absolute inset-x-3 bottom-3 z-10 text-base font-bold text-white md:text-xl">{tile.label}</span>
-          </Link>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 export function ShopTheLook({ t }: { t: Dict }) {
   return (
     <section className="py-6 md:py-10">
