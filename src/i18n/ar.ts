@@ -147,6 +147,8 @@ export const ar = {
     shop: "تسوّقي",
     follow: "تابعينا",
     rights: (year: number) => `© ${year} إسطنبول موضة. جميع الحقوق محفوظة.`,
+    developedBy: "تم تطوير هذا الموقع من طرف",
+    developer: "اللقطة الذهبية",
   },
   order: {
     title: (code: string) => `الطلب ${code}`,

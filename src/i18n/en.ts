@@ -149,6 +149,8 @@ export const en: Dict = {
     shop: "Shop",
     follow: "Follow us",
     rights: (year: number) => `© ${year} Istanbul Moda. All rights reserved.`,
+    developedBy: "This website was developed by",
+    developer: "Golden Shot",
   },
   order: {
     title: (code: string) => `Order ${code}`,

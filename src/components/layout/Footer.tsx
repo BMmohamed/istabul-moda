@@ -3,6 +3,8 @@ import Link from "next/link";
 import { pickLocale, type Dict } from "@/i18n";
 import type { Category, Locale, StoreSettings } from "@/types/store";
 
+const DEVELOPER_PHONES = ["+963 986 408 149", "+90 534 988 84 67"];
+
 export function Footer({
   t,
   locale,
@@ -63,6 +65,27 @@ export function Footer({
       </div>
       <div className="border-t border-white/10">
         <p className="mx-auto max-w-7xl px-4 py-4 text-xs text-white/50">{t.footer.rights(new Date().getFullYear())}</p>
+      </div>
+      {/* extra bottom space on mobile keeps the floating cart pill off the numbers */}
+      <div className="border-t border-white/10 px-4 pt-3 pb-20 text-center text-xs md:pb-3">
+        <p className="text-accent-sky">
+          {t.footer.developedBy} <span className="font-semibold text-gold-pale">{t.footer.developer}</span>
+        </p>
+        <ul className="flex flex-wrap justify-center gap-x-4">
+          {DEVELOPER_PHONES.map((phone) => (
+            <li key={phone}>
+              <a
+                href={`https://wa.me/${phone.replace(/\D/g, "")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                dir="ltr"
+                className="inline-flex min-h-11 items-center font-semibold tabular-nums text-white/80 hover:text-white"
+              >
+                {phone}
+              </a>
+            </li>
+          ))}
+        </ul>
       </div>
     </footer>
   );
