@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ChevronDown, ExternalLink, Languages, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowRight, BadgePercent, ChevronDown, ExternalLink, Languages, Plus, Save, Trash2, X } from "lucide-react";
 import { deleteProduct, saveProduct } from "@/app/admin/actions";
 import { usePrefs } from "@/components/providers/PrefsProvider";
 import { useToast } from "@/components/providers/ToastProvider";
@@ -44,8 +44,10 @@ interface FormState {
   subtitle_en: string;
   description_ar: string;
   description_en: string;
+  /** Regular price. With a discount on, customers pay `sale_price` and see this one struck through. */
   base_price: string;
-  compare_at_price: string;
+  discount: boolean;
+  sale_price: string;
   images: string[];
   colors: ProductColor[];
   sizes: (Omit<ProductSize, "price_usd"> & { price_usd: string })[];
@@ -67,6 +69,8 @@ const LETTER_SIZES = [
 ] as const;
 
 function toForm(p: Product | null, defaultCategory: string): FormState {
+  // DB: base_price = what the customer pays, compare_at_price = the old price (only when discounted).
+  const discounted = !!p?.compare_at_price && p.compare_at_price > p.base_price;
   return {
     category_id: p?.category_id ?? defaultCategory,
     sku: p?.sku ?? "",
@@ -77,8 +81,9 @@ function toForm(p: Product | null, defaultCategory: string): FormState {
     subtitle_en: p?.subtitle_en ?? "",
     description_ar: p?.description_ar ?? "",
     description_en: p?.description_en ?? "",
-    base_price: p ? String(p.base_price) : "",
-    compare_at_price: p?.compare_at_price ? String(p.compare_at_price) : "",
+    base_price: p ? String(discounted ? p.compare_at_price : p.base_price) : "",
+    discount: discounted,
+    sale_price: p && discounted ? String(p.base_price) : "",
     images: p?.images ?? [],
     colors: p?.colors ?? [],
     sizes: (p?.sizes ?? []).map((s) => ({ ...s, price_usd: s.price_usd == null ? "" : String(s.price_usd) })),
@@ -104,6 +109,9 @@ function tabOf(path: string): TabKey {
 
 const numOrNull = (s: string) => (s.trim() === "" ? null : Number(s));
 
+/** A discount only makes sense between 0 and the regular price. */
+const validSale = (f: FormState) => Number(f.sale_price) > 0 && Number(f.sale_price) < Number(f.base_price);
+
 function toInput(f: FormState, id: string | null): ProductInput {
   return {
     id,
@@ -116,8 +124,8 @@ function toInput(f: FormState, id: string | null): ProductInput {
     subtitle_en: f.subtitle_en,
     description_ar: f.description_ar,
     description_en: f.description_en,
-    base_price: Number(f.base_price || 0),
-    compare_at_price: numOrNull(f.compare_at_price),
+    base_price: Number((f.discount ? f.sale_price : f.base_price) || 0),
+    compare_at_price: f.discount ? numOrNull(f.base_price) : null,
     images: f.images,
     colors: f.colors,
     sizes: f.sizes.map((s) => ({ ...s, price_usd: numOrNull(s.price_usd) })),
@@ -146,7 +154,7 @@ export function ProductEditor({
   const [f, setF] = useState<FormState>(() => toForm(product, categories[0]?.id ?? ""));
   const [slugTouched, setSlugTouched] = useState(!!product);
   const [autoTranslate, setAutoTranslate] = useState(true);
-  const [errors, setErrors] = useState<{ code: string; fields: string[] } | null>(null);
+  const [lastErrors, setErrors] = useState<{ code: string; fields: string[] } | null>(null);
   const [translating, setTranslating] = useState(false);
   const [saving, startSave] = useTransition();
   const tabsId = useId();
@@ -156,6 +164,8 @@ export function ProductEditor({
   const toggleRow = (key: string) => setOpenRow((k) => (k === key ? null : key));
 
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((s) => ({ ...s, [k]: v }));
+  // The discount message goes away as soon as the price is fixed or the discount is removed.
+  const errors = lastErrors?.code === "discount" && (!f.discount || validSale(f)) ? null : lastErrors;
   const cur = currencyLabel(settings.primary_currency, locale);
   const category = categories.find((c) => c.id === f.category_id);
 
@@ -227,6 +237,11 @@ export function ProductEditor({
   const onSave = () =>
     startSave(async () => {
       setErrors(null);
+      if (f.discount && !validSale(f)) {
+        setErrors({ code: "discount", fields: ["compare_at_price"] });
+        setTab("basics");
+        return;
+      }
       let form = f;
       if (autoTranslate && translateAvailable) {
         setTranslating(true);
@@ -368,7 +383,7 @@ export function ProductEditor({
           <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
             <Section title={t.editor.basics}>
               <TextField label={t.editor.nameAr} value={f.name_ar} onChange={(v) => syncSlug({ name_ar: v })} error={fieldError("name_ar")} required />
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
                 <TextField
                   label={`${t.editor.basePrice} (${cur})`}
                   type="number"
@@ -378,16 +393,22 @@ export function ProductEditor({
                   error={fieldError("base_price")}
                   required
                 />
+                <button type="button" aria-pressed={f.discount} onClick={() => set("discount", !f.discount)} className={f.discount ? btnPrimary : btnOutline}>
+                  {f.discount ? <X className="size-4" /> : <BadgePercent className="size-4" />}
+                  {f.discount ? t.editor.discountOff : t.editor.discount}
+                </button>
+              </div>
+              {f.discount && (
                 <TextField
-                  label={`${t.editor.compareAt} (${cur})`}
+                  label={`${t.editor.salePrice} (${cur})`}
                   type="number"
                   inputMode="decimal"
-                  value={f.compare_at_price}
-                  onChange={(v) => set("compare_at_price", v)}
-                  hint={t.common.optional}
-                  error={fieldError("compare_at_price")}
+                  value={f.sale_price}
+                  onChange={(v) => set("sale_price", v)}
+                  hint={validSale(f) ? t.editor.discountHint(Math.round((1 - Number(f.sale_price) / Number(f.base_price)) * 100)) : undefined}
+                  error={fieldError("compare_at_price") && errMessage}
                 />
-              </div>
+              )}
               <SelectField
                 label={t.products.category}
                 value={f.category_id}
@@ -564,7 +585,7 @@ export function ProductEditor({
                         type="number"
                         inputMode="decimal"
                         value={s.price_usd}
-                        placeholder={f.base_price}
+                        placeholder={f.discount ? f.sale_price : f.base_price}
                         onChange={(v) => setSize(i, { price_usd: v })}
                         error={fieldError(`sizes.${i}.price_usd`)}
                       />

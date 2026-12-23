@@ -88,7 +88,7 @@ function Row({ p, category }: { p: AdminProductRow; category?: string }) {
           </p>
         </div>
         <div className="flex items-center justify-between gap-2 md:justify-end">
-          <PriceCell price={p.base_price} onSave={(n, rollback) => patch({ base_price: n }, t.products.priceSaved, rollback)} />
+          <PriceCell price={p.base_price} oldPrice={p.compare_at_price ?? null} onSave={(n, rollback) => patch({ base_price: n }, t.products.priceSaved, rollback)} />
           <StockButton
             inStock={inStock}
             onChange={(next) => {
@@ -128,7 +128,7 @@ function Row({ p, category }: { p: AdminProductRow; category?: string }) {
 }
 
 /** Price as text; tap to edit, Enter/blur saves, Escape cancels. */
-function PriceCell({ price, onSave }: { price: number; onSave: (n: number, rollback: () => void) => void }) {
+function PriceCell({ price, oldPrice, onSave }: { price: number; oldPrice: number | null; onSave: (n: number, rollback: () => void) => void }) {
   const t = useAdminT();
   const { settings, locale } = usePrefs();
   const [shown, setShown] = useState(price);
@@ -154,6 +154,7 @@ function PriceCell({ price, onSave }: { price: number; onSave: (n: number, rollb
         className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold tabular-nums hover:text-accent md:px-2"
       >
         {formatMoney(shown, settings.primary_currency, locale)}
+        {oldPrice != null && oldPrice > shown && <s className="text-xs font-normal text-muted">{formatMoney(oldPrice, settings.primary_currency, locale)}</s>}
         <Pencil className="size-3 text-muted" />
       </button>
     );
