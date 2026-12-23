@@ -60,7 +60,7 @@ export function ImagesManager({
 
   return (
     <div className="space-y-3">
-      <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+      <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
         {images.map((src, i) => (
           <li key={src} className={`relative border ${i === 0 ? "border-2 border-accent" : "border-line"} bg-product`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}

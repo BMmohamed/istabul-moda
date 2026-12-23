@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { Search } from "lucide-react";
 import { OrdersTable, type AdminOrderView } from "@/components/admin/OrdersTable";
 import { Pager } from "@/components/admin/Pager";
-import { inputCls } from "@/components/admin/ui";
+import { inputCls } from "@/components/admin/styles";
 import { listAdminOrders, parseAdminOrderQuery } from "@/lib/admin/data";
 import { adminContext } from "@/lib/admin/t";
 import { toMessageLine } from "@/lib/orders";

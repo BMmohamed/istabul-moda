@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, useTransition } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ExternalLink, Languages, Plus, Save, Trash2, X } from "lucide-react";
+import { ArrowRight, ChevronDown, ExternalLink, Languages, Plus, Save, Trash2 } from "lucide-react";
 import { deleteProduct, saveProduct } from "@/app/admin/actions";
 import { usePrefs } from "@/components/providers/PrefsProvider";
 import { useToast } from "@/components/providers/ToastProvider";
@@ -18,8 +18,11 @@ import { ProductImport } from "./ProductImport";
 import { DEFAULT_GUIDE, SizeGuideBuilder } from "./SizeGuideBuilder";
 import {
   EnglishFields,
+  SaveBar,
   Section,
   SelectField,
+  TabPanel,
+  Tabs,
   TextArea,
   TextField,
   Toggle,
@@ -27,7 +30,7 @@ import {
   btnIcon,
   btnOutline,
   btnPrimary,
-  inputCls,
+  StockButton,
   useAdminT,
 } from "./ui";
 
@@ -88,6 +91,17 @@ function toForm(p: Product | null, defaultCategory: string): FormState {
   };
 }
 
+type TabKey = "basics" | "variants" | "details";
+const TAB_ORDER: TabKey[] = ["basics", "variants", "details"];
+const BASIC_FIELDS = ["name_ar", "base_price", "compare_at_price", "images", "category_id"];
+
+/** Which tab holds a server-side field path such as `colors.2.name_ar`. */
+function tabOf(path: string): TabKey {
+  const root = path.split(".")[0];
+  if (root === "colors" || root === "sizes") return "variants";
+  return BASIC_FIELDS.includes(root) ? "basics" : "details";
+}
+
 const numOrNull = (s: string) => (s.trim() === "" ? null : Number(s));
 
 function toInput(f: FormState, id: string | null): ProductInput {
@@ -135,6 +149,11 @@ export function ProductEditor({
   const [errors, setErrors] = useState<{ code: string; fields: string[] } | null>(null);
   const [translating, setTranslating] = useState(false);
   const [saving, startSave] = useTransition();
+  const tabsId = useId();
+  const [tab, setTab] = useState<TabKey>("basics");
+  // One expanded row at a time keeps the variants tab short.
+  const [openRow, setOpenRow] = useState<string | null>(null);
+  const toggleRow = (key: string) => setOpenRow((k) => (k === key ? null : key));
 
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((s) => ({ ...s, [k]: v }));
   const cur = currencyLabel(settings.primary_currency, locale);
@@ -217,7 +236,13 @@ export function ProductEditor({
       }
       const res = await saveProduct(toInput(form, product?.id ?? null));
       if (!res.ok) {
-        setErrors({ code: res.code, fields: res.fields ?? [] });
+        const fields = res.fields ?? [];
+        setErrors({ code: res.code, fields });
+        const target = TAB_ORDER.find((k) => fields.some((x) => tabOf(x) === k));
+        if (target) setTab(target);
+        const row = fields.map((x) => /^(colors|sizes)\.(\d+)/.exec(x)).find(Boolean);
+        if (row) setOpenRow(`${row[1]}-${row[2]}`);
+        window.scrollTo({ top: 0 });
         toast(t.common.error);
         return;
       }
@@ -247,6 +272,7 @@ export function ProductEditor({
           ? ["28", "30", "32", "34", "36"].map((w) => ({ label_ar: w, label_en: w, detail_ar: null, detail_en: null, price_usd: "", in_stock: true }))
           : [{ label_ar: "مقاس حر", label_en: "One Size", detail_ar: null, detail_en: null, price_usd: "", in_stock: true }];
     set("sizes", rows);
+    setOpenRow(null);
   };
 
   /* AI import: colors are linked to photos by ORIGINAL file name, in any upload order. */
@@ -273,6 +299,7 @@ export function ProductEditor({
   const applyImport = (d: ImportedFields): string[] => {
     const notes: string[] = [];
     pendingColorFiles.current = {};
+    setOpenRow(null);
     const colors: ProductColor[] = d.colors.map(({ image_file, ...c }) => {
       if (!image_file) return c;
       const key = fileKey(image_file);
@@ -305,29 +332,29 @@ export function ProductEditor({
   };
 
   const busy = saving || translating;
+  const tabError = (k: TabKey) => !!errors?.fields.some((x) => tabOf(x) === k);
+  const tabs = TAB_ORDER.map((key) => ({
+    key,
+    label: t.editor.tabs[key],
+    count: key === "variants" ? f.colors.length + f.sizes.length : undefined,
+    error: tabError(key),
+  }));
 
   return (
-    <div className="space-y-5 pb-28">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <Link href="/admin/products" className={btnIcon} aria-label={t.nav.products}>
-            <ArrowRight className="size-4 ltr:rotate-180" />
-          </Link>
-          <h1 className="truncate text-2xl font-bold">{product ? pick(product.name_ar, product.name_en) : t.editor.newTitle}</h1>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {product?.is_active && (
-            <a href={`/product/${product.slug}`} target="_blank" rel="noreferrer" className={btnOutline}>
-              <ExternalLink className="size-4" />
-              {t.editor.preview}
-            </a>
-          )}
-          <button type="button" onClick={onTranslate} disabled={busy || !translateAvailable} title={translateAvailable ? undefined : t.editor.translateUnavailable} className={btnOutline}>
-            <Languages className="size-4" />
-            {translating ? t.editor.translating : t.editor.translate}
-          </button>
-        </div>
+    <div className="space-y-5 pb-20">
+      <div className="flex items-center gap-2">
+        <Link href="/admin/products" className={btnIcon} aria-label={t.nav.products}>
+          <ArrowRight className="size-4 ltr:rotate-180" />
+        </Link>
+        <h1 className="min-w-0 flex-1 truncate text-xl font-bold md:text-2xl">{product ? pick(product.name_ar, product.name_en) : t.editor.newTitle}</h1>
+        {product?.is_active && (
+          <a href={`/product/${product.slug}`} target="_blank" rel="noreferrer" className={btnIcon} aria-label={t.editor.preview} title={t.editor.preview}>
+            <ExternalLink className="size-4" />
+          </a>
+        )}
       </div>
+
+      <Tabs id={tabsId} tabs={tabs} value={tab} onChange={setTab} />
 
       {errMessage && (
         <p role="alert" className="border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
@@ -335,272 +362,387 @@ export function ProductEditor({
         </p>
       )}
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        <div className="space-y-5 lg:col-span-2">
+      <TabPanel id={tabsId} name="basics" active={tab}>
+        <div className="space-y-5">
           {!product && <ProductImport categories={categories} onApply={applyImport} />}
-          {/* Prices change often at the start, so this section sits at the top. */}
-          <Section title={t.editor.pricing}>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <TextField
-                label={`${t.editor.basePrice} (${cur})`}
-                type="number"
-                inputMode="decimal"
-                value={f.base_price}
-                onChange={(v) => set("base_price", v)}
-                error={fieldError("base_price")}
-                required
-              />
-              <TextField label={`${t.editor.compareAt} (${cur})`} type="number" inputMode="decimal" value={f.compare_at_price} onChange={(v) => set("compare_at_price", v)} hint={t.common.optional} />
-            </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <Toggle label={t.editor.inStock} checked={f.in_stock} onChange={(v) => set("in_stock", v)} />
-              <Toggle label={t.editor.active} checked={f.is_active} onChange={(v) => set("is_active", v)} />
-              <Toggle label={t.editor.featured} checked={f.is_featured} onChange={(v) => set("is_featured", v)} />
-            </div>
-          </Section>
-          <Section title={t.editor.basics}>
-            <TextField label={t.editor.nameAr} value={f.name_ar} onChange={(v) => syncSlug({ name_ar: v })} error={fieldError("name_ar")} required />
-            <TextField label={t.editor.subtitleAr} value={f.subtitle_ar} onChange={(v) => set("subtitle_ar", v)} />
-            <TextArea label={t.editor.descriptionAr} value={f.description_ar} onChange={(v) => set("description_ar", v)} />
-            <EnglishFields defaultOpen={!!product?.name_en}>
-              <TextField label={t.editor.nameEn} value={f.name_en} onChange={(v) => syncSlug({ name_en: v })} dir="ltr" />
-              <TextField label={t.editor.subtitleEn} value={f.subtitle_en} onChange={(v) => set("subtitle_en", v)} dir="ltr" />
-              <TextArea label={t.editor.descriptionEn} value={f.description_en} onChange={(v) => set("description_en", v)} dir="ltr" />
-            </EnglishFields>
-          </Section>
-
-          <Section title={t.editor.images}>
-            <ImagesManager images={f.images} onChange={(v) => set("images", v)} folder={`products/${f.slug || "new"}`}
-              onUploaded={onImageUploaded}
-              colors={f.colors}
-              onAssignColor={(imageIndex, colorIndex) =>
-                set(
-                  "colors",
-                  f.colors.map((c, k) =>
-                    k === colorIndex ? { ...c, image_index: imageIndex } : c.image_index === imageIndex ? { ...c, image_index: null } : c,
-                  ),
-                )
-              }
-            />
-          </Section>
-
-          <Section
-            title={t.editor.colors}
-            actions={
-              <button
-                type="button"
-                className={btnOutline}
-                disabled={f.colors.length >= 30}
-                onClick={() => set("colors", [...f.colors, { name_ar: "", name_en: "", hex: "#1a1a1a", in_stock: true, image_index: null }])}
-              >
-                <Plus className="size-4" />
-                {t.editor.addColor}
-              </button>
-            }
-          >
-            {fieldError("colors") && <p className="text-xs text-red-700">{errMessage}</p>}
-            {f.colors.length === 0 && <p className="text-sm text-muted">{t.common.none}</p>}
-            <ul className="space-y-3">
-              {f.colors.map((c, i) => (
-                <li key={i} className="space-y-3 border border-line bg-surface p-3">
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
-                    <label className="grid size-11 cursor-pointer place-items-center border border-line bg-card" title="HEX">
-                      <span className="size-7 rounded-full ring-1 ring-line" style={{ background: c.hex }} />
-                      <input type="color" value={c.hex} onChange={(e) => setColor(i, { hex: e.target.value })} className="sr-only" />
-                    </label>
-                    <TextField label={t.editor.colorName} value={c.name_ar} onChange={(v) => setColor(i, { name_ar: v })} error={fieldError(`colors.${i}.name_ar`)} />
-                    <TextField label={t.editor.colorNameEn} value={c.name_en ?? ""} onChange={(v) => setColor(i, { name_en: v })} dir="ltr" />
-                    <div className="flex items-center gap-1">
-                      <Toggle label={t.products.inStock} checked={c.in_stock} onChange={(v) => setColor(i, { in_stock: v })} />
-                      <button type="button" onClick={() => set("colors", f.colors.filter((_, k) => k !== i))} className={`${btnIcon} text-red-700`} aria-label={t.common.remove}>
-                        <X className="size-4" />
-                      </button>
-                    </div>
-                  </div>
-                  {f.images.length > 0 && (
-                    <div className="space-y-1">
-                      <p className="text-xs font-semibold text-muted">{t.editor.colorImage}</p>
-                      <div className="flex gap-2 overflow-x-auto pb-1">
-                        <button
-                          type="button"
-                          onClick={() => setColor(i, { image_index: null })}
-                          aria-pressed={c.image_index == null}
-                          className={`grid h-16 w-12 shrink-0 place-items-center border text-xs ${c.image_index == null ? "border-2 border-ink font-bold" : "border-line text-muted"}`}
-                        >
-                          {t.common.none}
-                        </button>
-                        {f.images.map((src, k) => (
-                          <button
-                            key={src}
-                            type="button"
-                            onClick={() => setColor(i, { image_index: k })}
-                            aria-pressed={c.image_index === k}
-                            aria-label={`#${k}`}
-                            className={`relative h-16 w-12 shrink-0 overflow-hidden bg-product ${c.image_index === k ? "border-2 border-ink" : "border border-line"}`}
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={src} alt="" className="size-full object-cover" loading="lazy" />
-                            <span className="absolute start-0 top-0 bg-ink/80 px-1 text-[10px] font-bold text-white tabular-nums">{k}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </Section>
-
-          <Section
-            title={t.editor.sizes}
-            actions={
-              <div className="flex flex-wrap gap-1">
-                <button type="button" className={btnOutline} onClick={() => preset("letters")}>
-                  {t.editor.presetLetters}
-                </button>
-                <button type="button" className={btnOutline} onClick={() => preset("jeans")}>
-                  {t.editor.presetJeans}
-                </button>
-                <button type="button" className={btnOutline} onClick={() => preset("one")}>
-                  {t.editor.presetOne}
-                </button>
+          <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+            <Section title={t.editor.basics}>
+              <TextField label={t.editor.nameAr} value={f.name_ar} onChange={(v) => syncSlug({ name_ar: v })} error={fieldError("name_ar")} required />
+              <div className="grid grid-cols-2 gap-3">
+                <TextField
+                  label={`${t.editor.basePrice} (${cur})`}
+                  type="number"
+                  inputMode="decimal"
+                  value={f.base_price}
+                  onChange={(v) => set("base_price", v)}
+                  error={fieldError("base_price")}
+                  required
+                />
+                <TextField
+                  label={`${t.editor.compareAt} (${cur})`}
+                  type="number"
+                  inputMode="decimal"
+                  value={f.compare_at_price}
+                  onChange={(v) => set("compare_at_price", v)}
+                  hint={t.common.optional}
+                  error={fieldError("compare_at_price")}
+                />
               </div>
-            }
-          >
-            {fieldError("sizes") && <p className="text-xs text-red-700">{errMessage}</p>}
-            <ul className="space-y-3">
-              {f.sizes.map((s, i) => (
-                <li key={i} className="space-y-2 border border-line bg-surface p-3">
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-[7rem_minmax(0,1fr)_8rem_auto] sm:items-end">
-                    <TextField label={t.editor.sizeLabel} value={s.label_ar} onChange={(v) => setSize(i, { label_ar: v })} error={fieldError(`sizes.${i}.label_ar`)} />
-                    <TextField label={t.editor.sizeDetail} value={s.detail_ar ?? ""} onChange={(v) => setSize(i, { detail_ar: v })} />
-                    <TextField
-                      label={`${t.editor.sizePrice} (${cur})`}
-                      type="number"
-                      inputMode="decimal"
-                      value={s.price_usd}
-                      placeholder={f.base_price}
-                      onChange={(v) => setSize(i, { price_usd: v })}
-                    />
-                    <div className="flex items-center gap-1">
-                      <Toggle label={t.products.inStock} checked={s.in_stock} onChange={(v) => setSize(i, { in_stock: v })} />
-                      <button type="button" onClick={() => set("sizes", f.sizes.filter((_, k) => k !== i))} className={`${btnIcon} text-red-700`} aria-label={t.common.remove}>
-                        <X className="size-4" />
-                      </button>
+              <SelectField
+                label={t.products.category}
+                value={f.category_id}
+                onChange={(v) => set("category_id", v)}
+                options={[...categories.map((c) => ({ value: c.id, label: pick(c.name_ar, c.name_en) })), { value: "", label: t.products.noCategory }]}
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-2">
+                <Toggle label={t.editor.inStock} checked={f.in_stock} onChange={(v) => set("in_stock", v)} />
+                <Toggle label={t.editor.active} checked={f.is_active} onChange={(v) => set("is_active", v)} />
+              </div>
+            </Section>
+            <Section title={t.editor.images}>
+              <ImagesManager
+                images={f.images}
+                onChange={(v) => set("images", v)}
+                folder={`products/${f.slug || "new"}`}
+                onUploaded={onImageUploaded}
+                colors={f.colors}
+                onAssignColor={(imageIndex, colorIndex) =>
+                  set(
+                    "colors",
+                    f.colors.map((c, k) =>
+                      k === colorIndex ? { ...c, image_index: imageIndex } : c.image_index === imageIndex ? { ...c, image_index: null } : c,
+                    ),
+                  )
+                }
+              />
+            </Section>
+          </div>
+        </div>
+      </TabPanel>
+
+      <TabPanel id={tabsId} name="variants" active={tab}>
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+          <Section title={t.editor.colors}>
+            {fieldError("colors") && <p className="text-xs text-red-700">{errMessage}</p>}
+            {f.colors.length === 0 ? (
+              <p className="text-sm text-muted">{t.editor.noColors}</p>
+            ) : (
+              <ul className="divide-y divide-line border border-line">
+                {f.colors.map((c, i) => (
+                  <VariantRow
+                    key={i}
+                    open={openRow === `colors-${i}`}
+                    onToggle={() => toggleRow(`colors-${i}`)}
+                    invalid={!!fieldError(`colors.${i}`)}
+                    inStock={c.in_stock}
+                    onStock={(v) => setColor(i, { in_stock: v })}
+                    onRemove={() => {
+                      set("colors", f.colors.filter((_, k) => k !== i));
+                      setOpenRow(null);
+                    }}
+                    summary={
+                      <>
+                        <span className="size-6 shrink-0 rounded-full ring-1 ring-line" style={{ background: c.hex }} />
+                        <span className="truncate font-semibold">{c.name_ar || t.editor.unnamed}</span>
+                        {c.image_index != null && f.images[c.image_index] && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={f.images[c.image_index]} alt="" className="h-10 w-8 shrink-0 bg-product object-cover" loading="lazy" />
+                        )}
+                      </>
+                    }
+                  >
+                    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-3 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)]">
+                      <label className="grid size-11 cursor-pointer place-items-center border border-line bg-card" title="HEX">
+                        <span className="size-7 rounded-full ring-1 ring-line" style={{ background: c.hex }} />
+                        <input type="color" value={c.hex} onChange={(e) => setColor(i, { hex: e.target.value })} className="sr-only" />
+                      </label>
+                      <TextField label={t.editor.colorName} value={c.name_ar} onChange={(v) => setColor(i, { name_ar: v })} error={fieldError(`colors.${i}.name_ar`)} />
+                      <TextField
+                        label={t.editor.colorNameEn}
+                        value={c.name_en ?? ""}
+                        onChange={(v) => setColor(i, { name_en: v })}
+                        dir="ltr"
+                        className="col-span-2 sm:col-span-1"
+                      />
                     </div>
-                  </div>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" dir="ltr">
-                    <TextField label={t.editor.sizeLabelEn} value={s.label_en ?? ""} onChange={(v) => setSize(i, { label_en: v })} dir="ltr" />
-                    <TextField label={t.editor.sizeDetailEn} value={s.detail_en ?? ""} onChange={(v) => setSize(i, { detail_en: v })} dir="ltr" />
-                  </div>
-                </li>
-              ))}
-            </ul>
+                    {f.images.length > 0 && (
+                      <div className="space-y-1">
+                        <p className="text-xs font-semibold text-muted">{t.editor.colorImage}</p>
+                        <div className="flex gap-2 overflow-x-auto pb-1">
+                          <button
+                            type="button"
+                            onClick={() => setColor(i, { image_index: null })}
+                            aria-pressed={c.image_index == null}
+                            className={`grid h-16 w-12 shrink-0 place-items-center border text-xs ${c.image_index == null ? "border-2 border-ink font-bold" : "border-line text-muted"}`}
+                          >
+                            {t.common.none}
+                          </button>
+                          {f.images.map((src, k) => (
+                            <button
+                              key={src}
+                              type="button"
+                              onClick={() => setColor(i, { image_index: k })}
+                              aria-pressed={c.image_index === k}
+                              aria-label={`#${k}`}
+                              className={`relative h-16 w-12 shrink-0 overflow-hidden bg-product ${c.image_index === k ? "border-2 border-ink" : "border border-line"}`}
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={src} alt="" className="size-full object-cover" loading="lazy" />
+                              <span className="absolute start-0 top-0 bg-ink/80 px-1 text-[10px] font-bold text-white tabular-nums">{k}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </VariantRow>
+                ))}
+              </ul>
+            )}
+            <button
+              type="button"
+              className={btnOutline}
+              disabled={f.colors.length >= 30}
+              onClick={() => {
+                set("colors", [...f.colors, { name_ar: "", name_en: "", hex: "#1a1a1a", in_stock: true, image_index: null }]);
+                setOpenRow(`colors-${f.colors.length}`);
+              }}
+            >
+              <Plus className="size-4" />
+              {t.editor.addColor}
+            </button>
+          </Section>
+
+          <Section title={t.editor.sizes}>
+            {fieldError("sizes") && <p className="text-xs text-red-700">{errMessage}</p>}
+            {f.sizes.length === 0 ? (
+              <>
+                <p className="text-sm text-muted">{t.editor.noSizes}</p>
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      ["letters", t.editor.presetLetters],
+                      ["jeans", t.editor.presetJeans],
+                      ["one", t.editor.presetOne],
+                    ] as const
+                  ).map(([kind, label]) => (
+                    <button key={kind} type="button" className={btnOutline} onClick={() => preset(kind)}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <ul className="divide-y divide-line border border-line">
+                {f.sizes.map((s, i) => (
+                  <VariantRow
+                    key={i}
+                    open={openRow === `sizes-${i}`}
+                    onToggle={() => toggleRow(`sizes-${i}`)}
+                    invalid={!!fieldError(`sizes.${i}`)}
+                    inStock={s.in_stock}
+                    onStock={(v) => setSize(i, { in_stock: v })}
+                    onRemove={() => {
+                      set("sizes", f.sizes.filter((_, k) => k !== i));
+                      setOpenRow(null);
+                    }}
+                    summary={
+                      <>
+                        <span className="shrink-0 font-bold">{s.label_ar || t.editor.unnamed}</span>
+                        <span className="truncate text-xs text-muted">{s.detail_ar}</span>
+                        {s.price_usd !== "" && (
+                          <span className="shrink-0 text-xs font-semibold tabular-nums">
+                            {s.price_usd} {cur}
+                          </span>
+                        )}
+                      </>
+                    }
+                  >
+                    <div className="grid grid-cols-2 gap-3">
+                      <TextField label={t.editor.sizeLabel} value={s.label_ar} onChange={(v) => setSize(i, { label_ar: v })} error={fieldError(`sizes.${i}.label_ar`)} />
+                      <TextField
+                        label={`${t.editor.sizePrice} (${cur})`}
+                        type="number"
+                        inputMode="decimal"
+                        value={s.price_usd}
+                        placeholder={f.base_price}
+                        onChange={(v) => setSize(i, { price_usd: v })}
+                        error={fieldError(`sizes.${i}.price_usd`)}
+                      />
+                      <TextField label={t.editor.sizeDetail} value={s.detail_ar ?? ""} onChange={(v) => setSize(i, { detail_ar: v })} className="col-span-2" />
+                      <TextField label={t.editor.sizeLabelEn} value={s.label_en ?? ""} onChange={(v) => setSize(i, { label_en: v })} dir="ltr" />
+                      <TextField label={t.editor.sizeDetailEn} value={s.detail_en ?? ""} onChange={(v) => setSize(i, { detail_en: v })} dir="ltr" />
+                    </div>
+                  </VariantRow>
+                ))}
+              </ul>
+            )}
             <button
               type="button"
               className={btnOutline}
               disabled={f.sizes.length >= 20}
-              onClick={() => set("sizes", [...f.sizes, { label_ar: "", label_en: "", detail_ar: "", detail_en: "", price_usd: "", in_stock: true }])}
+              onClick={() => {
+                set("sizes", [...f.sizes, { label_ar: "", label_en: "", detail_ar: "", detail_en: "", price_usd: "", in_stock: true }]);
+                setOpenRow(`sizes-${f.sizes.length}`);
+              }}
             >
               <Plus className="size-4" />
               {t.editor.addSize}
             </button>
           </Section>
+        </div>
+      </TabPanel>
 
-          <Section title={t.editor.specs}>
-            <div className="divide-y divide-line border border-line">
+      <TabPanel id={tabsId} name="details" active={tab}>
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+          <div className="min-w-0 space-y-5">
+            <Section title={t.editor.descriptionAr}>
+              <TextField label={t.editor.subtitleAr} value={f.subtitle_ar} onChange={(v) => set("subtitle_ar", v)} error={fieldError("subtitle_ar")} />
+              <TextArea label={t.editor.descriptionAr} value={f.description_ar} onChange={(v) => set("description_ar", v)} error={fieldError("description_ar")} />
+            </Section>
+
+            <Section title={t.editor.specs}>
               {SPEC_KEYS.map((k) => (
-                <div key={k} className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-[8rem_minmax(0,1fr)_minmax(0,1fr)] sm:items-center">
-                  <span className="text-sm font-semibold">{t.editor.spec[k]}</span>
-                  <input
-                    aria-label={t.editor.spec[k]}
-                    value={f.specs[k]?.ar ?? ""}
-                    onChange={(e) => set("specs", { ...f.specs, [k]: { ar: e.target.value, en: f.specs[k]?.en ?? null } })}
-                    className={inputCls}
-                  />
-                  <input
-                    aria-label={`${t.editor.spec[k]} (EN)`}
-                    dir="ltr"
-                    placeholder="English"
-                    value={f.specs[k]?.en ?? ""}
-                    onChange={(e) => set("specs", { ...f.specs, [k]: { ar: f.specs[k]?.ar ?? "", en: e.target.value } })}
-                    className={`${inputCls} font-latin`}
-                  />
-                </div>
-              ))}
-            </div>
-          </Section>
-
-          <Section title={t.editor.sizeGuide}>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <label className="flex min-h-11 items-center gap-2 border border-line px-3 text-sm">
-                <input type="radio" checked={!f.size_guide} onChange={() => set("size_guide", null)} className="size-4 accent-[var(--color-ink)]" />
-                {t.editor.useCategoryGuide}
-                {category && !category.default_size_guide && <span className="text-xs text-muted">({t.common.none})</span>}
-              </label>
-              <label className="flex min-h-11 items-center gap-2 border border-line px-3 text-sm">
-                <input
-                  type="radio"
-                  checked={!!f.size_guide}
-                  onChange={() => set("size_guide", category?.default_size_guide ?? DEFAULT_GUIDE)}
-                  className="size-4 accent-[var(--color-ink)]"
+                <TextField
+                  key={k}
+                  label={t.editor.spec[k]}
+                  value={f.specs[k]?.ar ?? ""}
+                  onChange={(v) => set("specs", { ...f.specs, [k]: { ar: v, en: f.specs[k]?.en ?? null } })}
+                  error={fieldError(`specs.${k}`)}
                 />
-                {t.editor.customGuide}
+              ))}
+            </Section>
+          </div>
+
+          <div className="min-w-0 space-y-5">
+            <div className="space-y-3 border border-line bg-card p-4">
+              <label className="flex min-h-11 items-center gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={autoTranslate && translateAvailable}
+                  disabled={!translateAvailable}
+                  onChange={(e) => setAutoTranslate(e.target.checked)}
+                  className="size-5 shrink-0 accent-[var(--color-ink)]"
+                />
+                <span className={translateAvailable ? "" : "text-muted"}>{translateAvailable ? t.editor.autoTranslate : t.editor.translateUnavailable}</span>
               </label>
+              <EnglishFields>
+                <button type="button" onClick={onTranslate} disabled={busy || !translateAvailable} className={btnOutline}>
+                  <Languages className="size-4" />
+                  {translating ? t.editor.translating : t.editor.translate}
+                </button>
+                <TextField label={t.editor.nameEn} value={f.name_en} onChange={(v) => syncSlug({ name_en: v })} dir="ltr" />
+                <TextField label={t.editor.subtitleEn} value={f.subtitle_en} onChange={(v) => set("subtitle_en", v)} dir="ltr" />
+                <TextArea label={t.editor.descriptionEn} value={f.description_en} onChange={(v) => set("description_en", v)} dir="ltr" />
+                {SPEC_KEYS.map((k) => (
+                  <TextField
+                    key={k}
+                    label={`${t.editor.spec[k]} (EN)`}
+                    value={f.specs[k]?.en ?? ""}
+                    onChange={(v) => set("specs", { ...f.specs, [k]: { ar: f.specs[k]?.ar ?? "", en: v } })}
+                    dir="ltr"
+                  />
+                ))}
+              </EnglishFields>
             </div>
-            {f.size_guide && <SizeGuideBuilder value={f.size_guide} onChange={(g) => set("size_guide", g)} />}
-          </Section>
-        </div>
 
-        <div className="space-y-5">
-          <Section title={t.products.category}>
-            <SelectField
-              label={t.products.category}
-              value={f.category_id}
-              onChange={(v) => set("category_id", v)}
-              options={[...categories.map((c) => ({ value: c.id, label: pick(c.name_ar, c.name_en) })), { value: "", label: t.products.noCategory }]}
-            />
-            <TextField label={t.editor.sku} value={f.sku} onChange={(v) => syncSlug({ sku: v.toUpperCase() })} dir="ltr" error={errors?.code === "sku" ? t.editor.errors.sku : fieldError("sku")} />
-            <TextField
-              label={t.common.slug}
-              value={f.slug}
-              onChange={(v) => {
-                setSlugTouched(true);
-                set("slug", v.toLowerCase().replace(/[^a-z0-9-]/g, "-"));
-              }}
-              dir="ltr"
-              hint={t.editor.slugHint}
-              error={errors?.code === "slug" ? t.editor.errors.slug : fieldError("slug")}
-            />
-            <TextField label={t.common.sortOrder} type="number" value={f.sort_order} onChange={(v) => set("sort_order", v)} />
-          </Section>
-          {product && (
-            <button type="button" onClick={onDelete} disabled={busy} className={`${btnDanger} w-full`}>
-              <Trash2 className="size-4" />
-              {t.common.delete}
-            </button>
-          )}
+            <Section title={t.editor.sizeGuide}>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <label className="flex min-h-11 items-center gap-2 border border-line px-3 text-sm">
+                  <input type="radio" checked={!f.size_guide} onChange={() => set("size_guide", null)} className="size-4 accent-[var(--color-ink)]" />
+                  {t.editor.useCategoryGuide}
+                  {category && !category.default_size_guide && <span className="text-xs text-muted">({t.common.none})</span>}
+                </label>
+                <label className="flex min-h-11 items-center gap-2 border border-line px-3 text-sm">
+                  <input
+                    type="radio"
+                    checked={!!f.size_guide}
+                    onChange={() => set("size_guide", category?.default_size_guide ?? DEFAULT_GUIDE)}
+                    className="size-4 accent-[var(--color-ink)]"
+                  />
+                  {t.editor.customGuide}
+                </label>
+              </div>
+              {f.size_guide && <SizeGuideBuilder value={f.size_guide} onChange={(g) => set("size_guide", g)} />}
+            </Section>
+
+            <Section title={t.editor.advanced}>
+              <Toggle label={t.editor.featured} checked={f.is_featured} onChange={(v) => set("is_featured", v)} />
+              <div className="grid grid-cols-2 gap-3">
+                <TextField label={t.editor.sku} value={f.sku} onChange={(v) => syncSlug({ sku: v.toUpperCase() })} dir="ltr" error={errors?.code === "sku" ? t.editor.errors.sku : fieldError("sku")} />
+                <TextField label={t.common.sortOrder} type="number" value={f.sort_order} onChange={(v) => set("sort_order", v)} error={fieldError("sort_order")} />
+              </div>
+              <TextField
+                label={t.common.slug}
+                value={f.slug}
+                onChange={(v) => {
+                  setSlugTouched(true);
+                  set("slug", v.toLowerCase().replace(/[^a-z0-9-]/g, "-"));
+                }}
+                dir="ltr"
+                hint={t.editor.slugHint}
+                error={errors?.code === "slug" ? t.editor.errors.slug : fieldError("slug")}
+              />
+            </Section>
+
+            {product && (
+              <button type="button" onClick={onDelete} disabled={busy} className={`${btnDanger} w-full`}>
+                <Trash2 className="size-4" />
+                {t.common.delete}
+              </button>
+            )}
+          </div>
         </div>
+      </TabPanel>
+
+      <SaveBar>
+        <button type="button" onClick={onSave} disabled={busy || !f.name_ar.trim()} className={`${btnPrimary} w-full md:w-auto md:min-w-48`}>
+          <Save className="size-4" />
+          {translating ? t.editor.translating : saving ? t.common.saving : t.common.save}
+        </button>
+      </SaveBar>
+    </div>
+  );
+}
+
+/** Compact color/size row: summary + stock switch; tap to expand the full fields. */
+function VariantRow({
+  open,
+  onToggle,
+  invalid,
+  summary,
+  inStock,
+  onStock,
+  onRemove,
+  children,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  invalid: boolean;
+  summary: React.ReactNode;
+  inStock: boolean;
+  onStock: (v: boolean) => void;
+  onRemove: () => void;
+  children: React.ReactNode;
+}) {
+  const t = useAdminT();
+  return (
+    <li className={invalid ? "border-s-4 border-s-red-600" : ""}>
+      <div className="flex items-center gap-2 pe-2">
+        <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 ps-3 text-start text-sm">
+          <ChevronDown className={`size-4 shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} />
+          {summary}
+        </button>
+        <StockButton inStock={inStock} onChange={onStock} />
       </div>
-
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 backdrop-blur">
-        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-2 px-4 py-3 md:px-6">
-          <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={autoTranslate && translateAvailable}
-              disabled={!translateAvailable}
-              onChange={(e) => setAutoTranslate(e.target.checked)}
-              className="size-5 accent-[var(--color-ink)]"
-            />
-            <span className={translateAvailable ? "" : "text-muted"}>{t.editor.autoTranslate}</span>
-          </label>
-          <button type="button" onClick={onSave} disabled={busy || !f.name_ar.trim()} className={`${btnPrimary} min-w-40`}>
-            <Save className="size-4" />
-            {translating ? t.editor.translating : saving ? t.common.saving : t.common.save}
+      {open && (
+        <div className="space-y-3 border-t border-line bg-surface p-3">
+          {children}
+          <button type="button" onClick={onRemove} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-red-700">
+            <Trash2 className="size-4" />
+            {t.common.remove}
           </button>
         </div>
-      </div>
-    </div>
+      )}
+    </li>
   );
 }

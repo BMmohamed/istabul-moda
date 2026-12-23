@@ -3,6 +3,9 @@
 import { useId } from "react";
 import { usePrefs } from "@/components/providers/PrefsProvider";
 import { getAdminDict } from "@/i18n/admin";
+import { inputCls } from "./styles";
+
+export * from "./styles";
 
 /* Small, sharp-cornered admin form primitives (CLAUDE.md §2.3). */
 
@@ -10,16 +13,6 @@ export function useAdminT() {
   const { locale } = usePrefs();
   return getAdminDict(locale);
 }
-
-export const inputCls =
-  "min-h-11 w-full rounded-none border border-line bg-card px-3 text-sm text-ink outline-none placeholder:text-muted/70 focus:border-accent aria-[invalid=true]:border-red-600";
-export const btnPrimary =
-  "inline-flex min-h-11 items-center justify-center gap-2 border border-accent bg-ink px-4 text-sm font-semibold text-white hover:bg-ink-soft disabled:opacity-60";
-export const btnOutline =
-  "inline-flex min-h-11 items-center justify-center gap-2 border border-line bg-card px-4 text-sm font-semibold text-ink hover:bg-mist disabled:opacity-60";
-export const btnDanger =
-  "inline-flex min-h-11 items-center justify-center gap-2 border border-red-200 bg-card px-4 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60";
-export const btnIcon = "grid size-11 shrink-0 place-items-center border border-line bg-card text-ink hover:bg-mist disabled:opacity-40";
 
 export function Section({ title, children, actions }: { title: string; children: React.ReactNode; actions?: React.ReactNode }) {
   return (
@@ -186,6 +179,99 @@ export function StatusPill({ tone, children }: { tone: "ink" | "muted" | "gold" 
   return <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold ${map[tone]}`}>{children}</span>;
 }
 
+/** In stock / sold out switch used in every compact row. */
+export function StockButton({ inStock, onChange, disabled }: { inStock: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  const t = useAdminT();
+  return (
+    <button
+      type="button"
+      aria-pressed={inStock}
+      disabled={disabled}
+      onClick={() => onChange(!inStock)}
+      className={`min-h-11 min-w-18 shrink-0 border px-3 text-xs font-semibold disabled:opacity-60 ${
+        inStock ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-red-200 bg-red-50 text-red-700"
+      }`}
+    >
+      {inStock ? t.products.inStock : t.products.outOfStock}
+    </button>
+  );
+}
+
+/** Sticky tab bar. Panels stay mounted (see TabPanel) so typed values and uploads survive a switch. */
+export function Tabs<K extends string>({
+  id,
+  tabs,
+  value,
+  onChange,
+}: {
+  id: string;
+  tabs: { key: K; label: string; count?: number; error?: boolean }[];
+  value: K;
+  onChange: (k: K) => void;
+}) {
+  const t = useAdminT();
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const rtl = getComputedStyle(e.currentTarget).direction === "rtl";
+    const step = (e.key === "ArrowRight") !== rtl ? 1 : -1;
+    const next = tabs[(tabs.findIndex((x) => x.key === value) + step + tabs.length) % tabs.length];
+    onChange(next.key);
+    document.getElementById(`${id}-tab-${next.key}`)?.focus();
+  };
+  return (
+    <div
+      role="tablist"
+      onKeyDown={onKeyDown}
+      className="sticky top-14 z-20 -mx-4 flex border-b border-line bg-card px-2 md:top-[101px] md:mx-0 md:border md:px-2"
+    >
+      {tabs.map((tab) => {
+        const active = tab.key === value;
+        return (
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            id={`${id}-tab-${tab.key}`}
+            aria-selected={active}
+            aria-controls={`${id}-panel-${tab.key}`}
+            tabIndex={active ? 0 : -1}
+            onClick={() => onChange(tab.key)}
+            className={`flex min-h-12 flex-auto items-center justify-center gap-1.5 border-b-2 px-1 text-[13px] whitespace-nowrap md:flex-none md:px-5 md:text-sm ${
+              active ? "border-ink font-bold text-ink" : "border-transparent font-semibold text-muted hover:text-ink"
+            }`}
+          >
+            {tab.label}
+            {!!tab.count && <span className="hidden rounded-full bg-mist px-1.5 text-xs tabular-nums md:inline">{tab.count}</span>}
+            {tab.error && <span role="img" aria-label={t.editor.errors.invalid} className="size-2 shrink-0 rounded-full bg-red-600" />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function TabPanel({ id, name, active, children }: { id: string; name: string; active: string; children: React.ReactNode }) {
+  return (
+    <div role="tabpanel" id={`${id}-panel-${name}`} aria-labelledby={`${id}-tab-${name}`} hidden={name !== active}>
+      {children}
+    </div>
+  );
+}
+
+/** Fixed save bar; on phones it sits above the bottom navigation when that is visible. */
+export function SaveBar({ children, aboveNav = false }: { children: React.ReactNode; aboveNav?: boolean }) {
+  return (
+    <div
+      className={`fixed inset-x-0 z-30 border-t border-line bg-card/95 backdrop-blur md:bottom-0 ${
+        aboveNav ? "bottom-[calc(3.5rem+env(safe-area-inset-bottom))]" : "bottom-0 pb-[env(safe-area-inset-bottom)]"
+      }`}
+    >
+      <div className="mx-auto flex max-w-[1280px] items-center justify-end gap-3 px-4 py-3 md:px-6">{children}</div>
+    </div>
+  );
+}
+
 /** Collapsible group for the OPTIONAL English fields. */
 export function EnglishFields({ children, defaultOpen = false }: { children: React.ReactNode; defaultOpen?: boolean }) {
   const t = useAdminT();
@@ -204,12 +290,3 @@ export function EnglishFields({ children, defaultOpen = false }: { children: Rea
     </details>
   );
 }
-
-export const STATUS_TONE = {
-  pending: "blue",
-  confirmed: "ink",
-  shipped: "violet",
-  arrived: "amber",
-  delivered: "green",
-  cancelled: "red",
-} as const;

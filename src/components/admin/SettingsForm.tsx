@@ -9,11 +9,16 @@ import { useToast } from "@/components/providers/ToastProvider";
 import { formatMoney, roundSecondary } from "@/lib/currency";
 import type { CurrencyCode, StoreSettings } from "@/types/store";
 import { SingleImage } from "./ImageInputs";
-import { EnglishFields, Section, SelectField, TextField, Toggle, btnPrimary, useAdminT } from "./ui";
+import { EnglishFields, SaveBar, Section, SelectField, TabPanel, Tabs, TextField, Toggle, btnPrimary, useAdminT } from "./ui";
 
 type Form = Omit<StoreSettings, "exchange_rate"> & { exchange_rate: string };
 
 const CURRENCIES: CurrencyCode[] = ["USD", "SYP", "TRY"];
+
+type TabKey = "store" | "contact" | "currency";
+const TAB_ORDER: TabKey[] = ["store", "contact", "currency"];
+const tabOf = (field: string): TabKey =>
+  /^(whatsapp|instagram|facebook)/.test(field) ? "contact" : /currency|exchange/.test(field) ? "currency" : "store";
 
 export function SettingsForm({ initial }: { initial: StoreSettings }) {
   const t = useAdminT();
@@ -22,6 +27,7 @@ export function SettingsForm({ initial }: { initial: StoreSettings }) {
   const router = useRouter();
   const [f, setF] = useState<Form>({ ...initial, exchange_rate: String(initial.exchange_rate) });
   const [errors, setErrors] = useState<string[]>([]);
+  const [tab, setTab] = useState<TabKey>("store");
   const [pending, start] = useTransition();
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((s) => ({ ...s, [k]: v }));
   const str = (k: keyof Form) => ((f[k] as string | null | undefined) ?? "") as string;
@@ -46,7 +52,10 @@ export function SettingsForm({ initial }: { initial: StoreSettings }) {
         default_currency: allowedDefault.includes(f.default_currency) ? f.default_currency : f.primary_currency,
       });
       if (!res.ok) {
-        setErrors(res.fields ?? [res.code]);
+        const fields = res.fields ?? [];
+        setErrors(fields);
+        const target = TAB_ORDER.find((k) => fields.some((x) => tabOf(x) === k));
+        if (target) setTab(target);
         toast(t.common.error);
         return;
       }
@@ -66,7 +75,14 @@ export function SettingsForm({ initial }: { initial: StoreSettings }) {
   return (
     <div className="space-y-5 pb-24">
       <h1 className="text-2xl font-bold">{t.settings.title}</h1>
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <Tabs
+        id="settings"
+        value={tab}
+        onChange={setTab}
+        tabs={TAB_ORDER.map((key) => ({ key, label: t.settings.tabs[key], error: errors.some((e) => tabOf(e) === key) }))}
+      />
+      <TabPanel id="settings" name="store" active={tab}>
+        <div className="max-w-2xl space-y-5">
         <Section title={t.settings.identity}>
           {texts.map((p) => (
             <TextField key={p.arKey} label={p.arLabel} value={str(p.arKey)} onChange={(v) => set(p.arKey, v as never)} error={err(p.arKey)} />
@@ -81,8 +97,10 @@ export function SettingsForm({ initial }: { initial: StoreSettings }) {
             <SingleImage label={t.settings.hero} value={f.hero_image_url ?? null} onChange={(v) => set("hero_image_url", v)} folder="hero" aspect="aspect-[4/5]" maxWidth={1600} />
           </div>
         </Section>
-
-        <div className="space-y-5">
+        </div>
+      </TabPanel>
+      <TabPanel id="settings" name="contact" active={tab}>
+        <div className="max-w-2xl space-y-5">
           <Section title="WhatsApp">
             <TextField
               label={t.settings.whatsapp}
@@ -96,6 +114,14 @@ export function SettingsForm({ initial }: { initial: StoreSettings }) {
             />
           </Section>
 
+          <Section title={t.settings.socials}>
+            <TextField label="Instagram" value={f.instagram_url ?? ""} onChange={(v) => set("instagram_url", v)} dir="ltr" placeholder="https://instagram.com/…" error={err("instagram_url")} />
+            <TextField label="Facebook" value={f.facebook_url ?? ""} onChange={(v) => set("facebook_url", v)} dir="ltr" placeholder="https://facebook.com/…" error={err("facebook_url")} />
+          </Section>
+        </div>
+      </TabPanel>
+      <TabPanel id="settings" name="currency" active={tab}>
+        <div className="max-w-2xl space-y-5">
           <Section title={t.settings.currency}>
             <SelectField label={t.settings.primary} value={f.primary_currency} onChange={(v) => set("primary_currency", v as CurrencyCode)} options={CURRENCIES.map((c) => ({ value: c, label: c }))} />
             <Toggle
@@ -138,22 +164,15 @@ export function SettingsForm({ initial }: { initial: StoreSettings }) {
               options={allowedDefault.map((c) => ({ value: c, label: c }))}
             />
           </Section>
-
-          <Section title={t.settings.socials}>
-            <TextField label="Instagram" value={f.instagram_url ?? ""} onChange={(v) => set("instagram_url", v)} dir="ltr" placeholder="https://instagram.com/…" error={err("instagram_url")} />
-            <TextField label="Facebook" value={f.facebook_url ?? ""} onChange={(v) => set("facebook_url", v)} dir="ltr" placeholder="https://facebook.com/…" error={err("facebook_url")} />
-          </Section>
         </div>
-      </div>
+      </TabPanel>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 backdrop-blur">
-        <div className="mx-auto flex max-w-[1280px] justify-end px-4 py-3 md:px-6">
-          <button type="button" onClick={save} disabled={pending} className={`${btnPrimary} min-w-40`}>
-            <Save className="size-4" />
-            {pending ? t.common.saving : t.common.save}
-          </button>
-        </div>
-      </div>
+      <SaveBar aboveNav>
+        <button type="button" onClick={save} disabled={pending} className={`${btnPrimary} w-full md:w-auto md:min-w-48`}>
+          <Save className="size-4" />
+          {pending ? t.common.saving : t.common.save}
+        </button>
+      </SaveBar>
     </div>
   );
 }

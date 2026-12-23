@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { ClipboardCopy, Sparkles } from "lucide-react";
+import { ChevronDown, ClipboardCopy, Sparkles } from "lucide-react";
 import { useToast } from "@/components/providers/ToastProvider";
 import { buildImportPrompt, parseProductImport, type ImportedFields } from "@/lib/admin/product-import";
 import type { Category } from "@/types/store";
-import { Section, btnOutline, btnPrimary, inputCls, useAdminT } from "./ui";
+import { btnOutline, btnPrimary, inputCls, useAdminT } from "./ui";
 
 /** "Fill with AI": copy the fixed prompt, paste the JSON the AI returned, fill the editor form. */
 export function ProductImport({
@@ -51,42 +51,45 @@ export function ProductImport({
   };
 
   return (
-    <Section
-      title={t.editor.import.title}
-      actions={
+    <details className="group border border-line bg-card">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 text-sm font-bold">
+        <Sparkles className="size-4 text-accent" />
+        {t.editor.import.title}
+        <ChevronDown className="ms-auto size-4 text-muted transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="space-y-4 border-t border-line p-4">
+        <p className="text-sm text-muted">{t.editor.import.hint}</p>
         <button type="button" onClick={copyPrompt} className={btnOutline}>
           <ClipboardCopy className="size-4" />
           {t.editor.import.copy}
         </button>
-      }
-    >
-      <p className="text-sm text-muted">{t.editor.import.hint}</p>
-      <textarea
-        value={raw}
-        onChange={(e) => setRaw(e.target.value)}
-        rows={5}
-        dir="ltr"
-        spellCheck={false}
-        placeholder={t.editor.import.placeholder}
-        aria-invalid={!!error}
-        className={`${inputCls} py-2 font-mono text-xs`}
-      />
-      {error && (
-        <p role="alert" className="text-sm font-semibold text-red-700">
-          {error}
-        </p>
-      )}
-      {notes.length > 0 && (
-        <ul className="space-y-1 border border-line bg-surface p-3 text-sm">
-          {notes.map((n) => (
-            <li key={n}>{n}</li>
-          ))}
-        </ul>
-      )}
-      <button type="button" onClick={fill} disabled={!raw.trim()} className={btnPrimary}>
-        <Sparkles className="size-4" />
-        {t.editor.import.fill}
-      </button>
-    </Section>
+        <textarea
+          value={raw}
+          onChange={(e) => setRaw(e.target.value)}
+          rows={5}
+          dir="ltr"
+          spellCheck={false}
+          placeholder={t.editor.import.placeholder}
+          aria-invalid={!!error}
+          className={`${inputCls} py-2 font-mono text-xs`}
+        />
+        {error && (
+          <p role="alert" className="text-sm font-semibold text-red-700">
+            {error}
+          </p>
+        )}
+        {notes.length > 0 && (
+          <ul className="space-y-1 border border-line bg-surface p-3 text-sm">
+            {notes.map((n) => (
+              <li key={n}>{n}</li>
+            ))}
+          </ul>
+        )}
+        <button type="button" onClick={fill} disabled={!raw.trim()} className={btnPrimary}>
+          <Sparkles className="size-4" />
+          {t.editor.import.fill}
+        </button>
+      </div>
+    </details>
   );
 }

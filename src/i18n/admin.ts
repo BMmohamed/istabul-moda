@@ -13,6 +13,7 @@ const ar = {
     backup: "النسخ الاحتياطي",
     viewStore: "عرض المتجر",
     logout: "تسجيل الخروج",
+    more: "المزيد",
   },
   login: {
     title: "دخول المشرفين",
@@ -80,6 +81,11 @@ const ar = {
     purgeConfirm: "سيتم حذف الطلبات الملغاة الأقدم من 90 يوماً نهائياً. متابعة؟",
     cleaned: (n: number) => `تمت معالجة ${n} طلب`,
     days: "أيام",
+    newOrders: "الطلبات الجديدة",
+    attention: "يحتاج انتباهك",
+    allGood: "كل شيء على ما يرام ✓",
+    staleShort: (d: number) => `معلّقة منذ أكثر من ${d} أيام`,
+    stats: "الإحصائيات وتنظيف الطلبات",
   },
   status: {
     pending: "بانتظار التأكيد",
@@ -151,6 +157,10 @@ const ar = {
     priceSaved: "تم تحديث السعر",
     stockSaved: "تم تحديث المخزون",
     deleted: "تم حذف المنتج",
+    filters: "تصفية وأدوات",
+    hide: "إخفاء من المتجر",
+    show: "إظهار في المتجر",
+    editPrice: "تعديل السعر",
   },
   editor: {
     newTitle: "منتج جديد",
@@ -232,6 +242,11 @@ const ar = {
       invalid: "تحققي من الحقول المظللة",
     },
     preview: "معاينة في المتجر",
+    tabs: { basics: "الأساسيات", variants: "الألوان والمقاسات", details: "تفاصيل إضافية" },
+    advanced: "الرمز والرابط والترتيب",
+    noColors: "لا توجد ألوان. أضف لونًا إذا كان المنتج متوفرًا بأكثر من لون.",
+    noSizes: "لا توجد قياسات. اختر مجموعة جاهزة أو أضف قياسًا.",
+    unnamed: "بدون اسم",
   },
   categories: {
     title: "الأقسام",
@@ -271,6 +286,7 @@ const ar = {
     preview: "معاينة",
     previewText: (a: string, b: string) => `منتج بسعر ${a} يظهر بـ ${b}`,
     socials: "التواصل الاجتماعي",
+    tabs: { store: "المتجر", contact: "واتساب والتواصل", currency: "العملة" },
     saved: "تم حفظ الإعدادات",
     errors: {
       whatsapp: "رقم غير صالح (8–15 رقماً)",
@@ -312,6 +328,7 @@ const en: AdminDict = {
     backup: "Backup",
     viewStore: "View store",
     logout: "Sign out",
+    more: "More",
   },
   login: {
     title: "Admin sign-in",
@@ -379,6 +396,11 @@ const en: AdminDict = {
     purgeConfirm: "Permanently delete cancelled orders older than 90 days?",
     cleaned: (n) => `${n} orders processed`,
     days: "days",
+    newOrders: "New orders",
+    attention: "Needs your attention",
+    allGood: "All good ✓",
+    staleShort: (d) => `Pending for over ${d} days`,
+    stats: "Statistics & order cleanup",
   },
   status: {
     pending: "Pending",
@@ -450,6 +472,10 @@ const en: AdminDict = {
     priceSaved: "Price updated",
     stockSaved: "Stock updated",
     deleted: "Product deleted",
+    filters: "Filters & tools",
+    hide: "Hide from store",
+    show: "Show in store",
+    editPrice: "Edit price",
   },
   editor: {
     newTitle: "New product",
@@ -531,6 +557,11 @@ const en: AdminDict = {
       invalid: "Check the highlighted fields",
     },
     preview: "Preview in store",
+    tabs: { basics: "Basics", variants: "Colors & sizes", details: "More details" },
+    advanced: "SKU, link & order",
+    noColors: "No colors. Add one if the product comes in several colors.",
+    noSizes: "No sizes. Pick a preset or add a size.",
+    unnamed: "Unnamed",
   },
   categories: {
     title: "Categories",
@@ -570,6 +601,7 @@ const en: AdminDict = {
     preview: "Preview",
     previewText: (a, b) => `A ${a} product shows as ${b}`,
     socials: "Social links",
+    tabs: { store: "Store", contact: "WhatsApp & social", currency: "Currency" },
     saved: "Settings saved",
     errors: {
       whatsapp: "Invalid number (8–15 digits)",
