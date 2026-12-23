@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { fontVariables } from "./fonts";
 import "./globals.css";
+import { StoreAnalytics } from "@/components/layout/StoreAnalytics";
 import { PrefsProvider } from "@/components/providers/PrefsProvider";
 import { StoreProviders } from "@/components/providers/StoreProviders";
 import { LOCALE_COOKIE } from "@/i18n";
@@ -52,6 +53,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <PrefsProvider initialLocale={locale} initialCurrency={currency} settings={settings}>
           <StoreProviders>{children}</StoreProviders>
         </PrefsProvider>
+        <StoreAnalytics />
       </body>
     </html>
   );
