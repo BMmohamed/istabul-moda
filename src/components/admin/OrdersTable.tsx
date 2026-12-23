@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Copy, ExternalLink, Eye, ShieldCheck } from "lucide-react";
+import { Check, ChevronDown, Copy, ExternalLink, ShieldCheck } from "lucide-react";
 import { updateOrderStatus } from "@/app/admin/actions";
 import { usePrefs } from "@/components/providers/PrefsProvider";
 import { useToast } from "@/components/providers/ToastProvider";
@@ -10,12 +10,15 @@ import { Sheet } from "@/components/ui/Sheet";
 import { formatMoney } from "@/lib/currency";
 import type { AdminOrder } from "@/lib/admin/data";
 import type { OrderStatus } from "@/lib/orders";
-import { STATUS_TONE, StatusPill, btnOutline, inputCls, useAdminT } from "./ui";
+import { STATUS_TONE, StatusPill, btnDanger, btnOutline, inputCls, useAdminT } from "./ui";
 
 export type AdminOrderView = AdminOrder & { verifiedMessage: string; trackingUrl: string };
 
 const fmtDate = (iso: string, locale: string) =>
   new Intl.DateTimeFormat(locale === "ar" ? "ar-SY-u-nu-latn" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+
+const fmtShort = (iso: string, locale: string) =>
+  new Intl.DateTimeFormat(locale === "ar" ? "ar-SY-u-nu-latn" : "en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
 /** Normalise a chat line for comparison (WhatsApp strips/changes invisible chars and spacing). */
 const norm = (s: string) =>
@@ -26,54 +29,83 @@ const norm = (s: string) =>
 
 export function OrdersTable({ orders }: { orders: AdminOrderView[] }) {
   const t = useAdminT();
-  const { locale } = usePrefs();
   const [openId, setOpenId] = useState<string | null>(null);
   const [statusOverride, setStatusOverride] = useState<Record<string, OrderStatus>>({});
   const open = orders.find((o) => o.id === openId) ?? null;
+  const override = (id: string, st: OrderStatus) => setStatusOverride((m) => ({ ...m, [id]: st }));
 
   if (!orders.length) return <p className="border border-line bg-card p-6 text-center text-sm text-muted">{t.orders.empty}</p>;
 
   return (
     <>
       <ul className="divide-y divide-line border border-line bg-card">
-        {orders.map((o) => {
-          const status = statusOverride[o.id] ?? o.status;
-          return (
-            <li key={o.id} className="grid grid-cols-1 gap-3 p-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto_auto] md:items-center md:px-4">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-latin text-base font-bold tabular-nums" dir="ltr">
-                    {o.invoice_code}
-                  </span>
-                  {o.customer_edited_at && (
-                    <StatusPill tone="gold">
-                      <ShieldCheck className="size-3" />
-                      {t.orders.editedBadge}
-                    </StatusPill>
-                  )}
-                </div>
-                <p className="truncate text-sm">
-                  {o.customer_name} <span className="text-muted">· {o.city}</span>
-                </p>
-                <p className="text-xs text-muted tabular-nums">{fmtDate(o.created_at, locale)}</p>
-              </div>
-              <div className="text-sm">
-                <p className="font-bold tabular-nums">{formatMoney(o.total_base, o.primary_currency, locale)}</p>
-                <p className="text-xs text-muted">{t.orders.items(o.items.reduce((n, l) => n + l.quantity, 0))}</p>
-              </div>
-              <StatusStepper id={o.id} code={o.invoice_code} value={status} onChanged={(s) => setStatusOverride((m) => ({ ...m, [o.id]: s }))} />
-              <button type="button" onClick={() => setOpenId(o.id)} className={btnOutline}>
-                <Eye className="size-4" />
-                {t.orders.details}
-              </button>
-            </li>
-          );
-        })}
+        {orders.map((o) => (
+          <OrderRow key={o.id} order={o} status={statusOverride[o.id] ?? o.status} onOpen={() => setOpenId(o.id)} onChanged={(st) => override(o.id, st)} />
+        ))}
       </ul>
-      <Sheet open={!!open} onClose={() => setOpenId(null)} side="responsive" title={open ? `${t.orders.details} — ${open.invoice_code}` : t.orders.details}>
-        {open && <OrderDetails order={open} status={statusOverride[open.id] ?? open.status} />}
+      <Sheet
+        open={!!open}
+        onClose={() => setOpenId(null)}
+        side="responsive"
+        title={open ? open.invoice_code : t.orders.details}
+        footer={
+          open && <StatusActions key={open.id} id={open.id} code={open.invoice_code} value={statusOverride[open.id] ?? open.status} onChanged={(st) => override(open.id, st)} />
+        }
+      >
+        {open && <OrderDetails key={open.id} order={open} status={statusOverride[open.id] ?? open.status} />}
       </Sheet>
     </>
+  );
+}
+
+/** Compact order card: tap anywhere for details; the button moves it to the next step. */
+function OrderRow({ order: o, status, onOpen, onChanged }: { order: AdminOrderView; status: OrderStatus; onOpen: () => void; onChanged: (s: OrderStatus) => void }) {
+  const t = useAdminT();
+  const { locale } = usePrefs();
+  const { pending, go } = useStatusChange(o.id, onChanged);
+  const { step, next } = flowOf(status);
+  const image = o.items.find((l) => l.image)?.image;
+
+  return (
+    <li className={`relative flex items-center gap-3 p-3 hover:bg-surface md:px-4 ${pending ? "opacity-60" : ""}`}>
+      {image ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={image} alt="" width={48} height={60} loading="lazy" className="h-15 w-12 shrink-0 bg-product object-cover" />
+      ) : (
+        <span className="h-15 w-12 shrink-0 bg-product" />
+      )}
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-3">
+          {/* after:inset-0 stretches this button over the whole card */}
+          <button type="button" onClick={onOpen} aria-haspopup="dialog" className="min-w-0 truncate text-start text-sm font-bold after:absolute after:inset-0">
+            {o.customer_name}
+          </button>
+          <span className="shrink-0 text-sm font-bold tabular-nums">{formatMoney(o.total_base, o.primary_currency, locale)}</span>
+        </div>
+        <p className="truncate text-xs text-muted tabular-nums">
+          <bdi className="font-latin">{o.invoice_code}</bdi> · {o.city} · {t.orders.items(o.items.reduce((n, l) => n + l.quantity, 0))}
+        </p>
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <StatusPill tone={STATUS_TONE[status]}>{t.status[status]}</StatusPill>
+            {o.customer_edited_at && <StatusPill tone="gold">{t.orders.editedShort}</StatusPill>}
+            <span className="text-[11px] text-muted tabular-nums">{fmtShort(o.created_at, locale)}</span>
+          </div>
+          {next && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => go(next)}
+              // 36px tall to keep the card small; before: extends the tap area to 44px
+              className={`relative z-10 inline-flex min-h-9 shrink-0 items-center gap-1.5 border px-3 text-xs font-bold before:absolute before:-inset-1 ${NEXT_BTN[step]}`}
+            >
+              <Check className="size-3.5" />
+              {t.orders.nextStep[step as keyof typeof t.orders.nextStep]}
+            </button>
+          )}
+        </div>
+      </div>
+    </li>
   );
 }
 
@@ -87,18 +119,21 @@ const NEXT_BTN: Partial<Record<OrderStatus, string>> = {
   shipped: "border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800",
 };
 
-function StatusStepper({ id, code, value, onChanged }: { id: string; code: string; value: OrderStatus; onChanged: (s: OrderStatus) => void }) {
+function flowOf(value: OrderStatus) {
+  const step: OrderStatus = value === "arrived" ? "shipped" : value;
+  const idx = FLOW.indexOf(step);
+  return {
+    step,
+    next: idx >= 0 && idx < FLOW.length - 1 ? FLOW[idx + 1] : null,
+    prev: value === "cancelled" ? ("pending" as const) : idx > 0 ? FLOW[idx - 1] : null,
+  };
+}
+
+function useStatusChange(id: string, onChanged: (s: OrderStatus) => void) {
   const t = useAdminT();
   const toast = useToast();
   const router = useRouter();
   const [pending, start] = useTransition();
-
-  const step: OrderStatus = value === "arrived" ? "shipped" : value;
-  const idx = FLOW.indexOf(step);
-  const next = idx >= 0 && idx < FLOW.length - 1 ? FLOW[idx + 1] : null;
-  const prev = value === "cancelled" ? "pending" : idx > 0 ? FLOW[idx - 1] : null;
-  const canCancel = value !== "cancelled" && value !== "delivered";
-
   const go = (s: OrderStatus) =>
     start(async () => {
       const res = await updateOrderStatus(id, s);
@@ -108,50 +143,39 @@ function StatusStepper({ id, code, value, onChanged }: { id: string; code: strin
         router.refresh();
       } else toast(t.common.error);
     });
+  return { pending, go };
+}
 
-  const link = "min-h-9 px-1 text-xs font-semibold underline underline-offset-4 disabled:opacity-50";
+/** Details footer: next step, undo and cancel. */
+function StatusActions({ id, code, value, onChanged }: { id: string; code: string; value: OrderStatus; onChanged: (s: OrderStatus) => void }) {
+  const t = useAdminT();
+  const { pending, go } = useStatusChange(id, onChanged);
+  const { step, next, prev } = flowOf(value);
+  const canCancel = value !== "cancelled" && value !== "delivered";
 
   return (
-    <div className={`flex flex-col gap-1.5 md:w-60 ${pending ? "opacity-60" : ""}`}>
-      <div className="flex items-center gap-2">
-        <span className="text-xs text-muted">{t.orders.status}:</span>
-        <StatusPill tone={STATUS_TONE[value]}>{t.status[value]}</StatusPill>
-      </div>
-      {next ? (
+    <div className={`flex flex-wrap items-center gap-2 border-t border-line bg-surface p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] ${pending ? "opacity-60" : ""}`}>
+      {next && (
         <button
           type="button"
           disabled={pending}
           onClick={() => go(next)}
-          className={`flex min-h-11 items-center justify-center gap-2 border px-3 text-sm font-bold ${NEXT_BTN[step]}`}
+          className={`flex min-h-12 basis-full items-center justify-center gap-2 border px-3 text-sm font-bold ${NEXT_BTN[step]}`}
         >
           <Check className="size-4" />
           {t.orders.nextStep[step as keyof typeof t.orders.nextStep]}
         </button>
-      ) : value === "delivered" ? (
-        <p className="flex min-h-11 items-center justify-center gap-2 border border-emerald-300 bg-emerald-50 px-3 text-sm font-bold text-emerald-800">
-          <Check className="size-4" />
-          {t.orders.completed}
-        </p>
-      ) : null}
-      <div className="flex items-center justify-between gap-2">
-        {prev ? (
-          <button type="button" disabled={pending} onClick={() => go(prev)} className={`${link} text-muted`}>
-            {t.orders.undo}
-          </button>
-        ) : (
-          <span />
-        )}
-        {canCancel && (
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => window.confirm(t.orders.cancelConfirm(code)) && go("cancelled")}
-            className={`${link} text-red-700`}
-          >
-            {t.orders.cancelOrder}
-          </button>
-        )}
-      </div>
+      )}
+      {prev && (
+        <button type="button" disabled={pending} onClick={() => go(prev)} className={`${btnOutline} flex-1`}>
+          {t.orders.undo}
+        </button>
+      )}
+      {canCancel && (
+        <button type="button" disabled={pending} onClick={() => window.confirm(t.orders.cancelConfirm(code)) && go("cancelled")} className={`${btnDanger} flex-1`}>
+          {t.orders.cancelOrder}
+        </button>
+      )}
     </div>
   );
 }
@@ -236,63 +260,72 @@ function OrderDetails({ order: o, status }: { order: AdminOrderView; status: Ord
         {t.orders.trackLink}
       </a>
 
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="flex items-center gap-1.5 text-sm font-bold">
-            <ShieldCheck className="size-4 text-accent" />
-            {t.orders.verified}
-          </h3>
-          <button
-            type="button"
-            className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-accent"
-            onClick={() => navigator.clipboard?.writeText(o.verifiedMessage).then(() => toast(t.orders.copied))}
-          >
-            <Copy className="size-3.5" />
-            {t.orders.copy}
-          </button>
-        </div>
-        <p className="text-xs text-muted">{t.orders.verifiedHint}</p>
-        <pre dir="rtl" className="max-h-72 overflow-auto whitespace-pre-wrap border border-line bg-mist p-3 font-arabic text-xs leading-relaxed">
-          {o.verifiedMessage}
-        </pre>
-      </div>
+      <details className="group border border-line">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-bold">
+          <ShieldCheck className="size-4 text-accent" />
+          {t.orders.verifyTools}
+          <ChevronDown className="ms-auto size-4 text-muted transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="space-y-5 border-t border-line p-3">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="flex items-center gap-1.5 text-sm font-bold">
+                <ShieldCheck className="size-4 text-accent" />
+                {t.orders.verified}
+              </h3>
+              <button
+                type="button"
+                className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-accent"
+                onClick={() => navigator.clipboard?.writeText(o.verifiedMessage).then(() => toast(t.orders.copied))}
+              >
+                <Copy className="size-3.5" />
+                {t.orders.copy}
+              </button>
+            </div>
+            <p className="text-xs text-muted">{t.orders.verifiedHint}</p>
+            <pre dir="rtl" className="max-h-72 overflow-auto whitespace-pre-wrap border border-line bg-mist p-3 font-arabic text-xs leading-relaxed">
+              {o.verifiedMessage}
+            </pre>
+          </div>
 
-      <div className="space-y-2">
-        <label htmlFor={`paste-${o.id}`} className="block text-sm font-bold">
-          {t.orders.paste}
-        </label>
-        <textarea
-          id={`paste-${o.id}`}
-          dir="rtl"
-          rows={5}
-          value={pasted}
-          onChange={(e) => {
-            setPasted(e.target.value);
-            setCompared(false);
-          }}
-          className={`${inputCls} py-2 text-xs`}
-        />
-        <button type="button" disabled={!pasted.trim()} onClick={() => setCompared(true)} className={`${btnOutline} w-full`}>
-          <Check className="size-4" />
-          {t.orders.compare}
-        </button>
-        {compared && (
-          <div className={`border p-3 text-sm font-semibold ${mismatches ? "border-red-200 bg-red-50 text-red-700" : "border-emerald-300 bg-emerald-50 text-emerald-800"}`} role="status">
-            {mismatches ? t.orders.mismatch(mismatches) : t.orders.match}
-            {mismatches > 0 && (
-              <ul dir="rtl" className="mt-2 space-y-0.5 font-normal">
-                {pastedLines
-                  .filter((l) => norm(l))
-                  .map((l, i) => (
-                    <li key={i} className={verifiedSet.has(norm(l)) ? "text-muted" : "bg-red-100 px-1 text-red-800"}>
-                      {l}
-                    </li>
-                  ))}
-              </ul>
+          <div className="space-y-2">
+            <label htmlFor={`paste-${o.id}`} className="block text-sm font-bold">
+              {t.orders.paste}
+            </label>
+            <textarea
+              id={`paste-${o.id}`}
+              dir="rtl"
+              rows={5}
+              value={pasted}
+              onChange={(e) => {
+                setPasted(e.target.value);
+                setCompared(false);
+              }}
+              className={`${inputCls} py-2 text-xs`}
+            />
+            <button type="button" disabled={!pasted.trim()} onClick={() => setCompared(true)} className={`${btnOutline} w-full`}>
+              <Check className="size-4" />
+              {t.orders.compare}
+            </button>
+            {compared && (
+              <div className={`border p-3 text-sm font-semibold ${mismatches ? "border-red-200 bg-red-50 text-red-700" : "border-emerald-300 bg-emerald-50 text-emerald-800"}`} role="status">
+                {mismatches ? t.orders.mismatch(mismatches) : t.orders.match}
+                {mismatches > 0 && (
+                  <ul dir="rtl" className="mt-2 space-y-0.5 font-normal">
+                    {pastedLines
+                      .filter((l) => norm(l))
+                      .map((l, i) => (
+                        <li key={i} className={verifiedSet.has(norm(l)) ? "text-muted" : "bg-red-100 px-1 text-red-800"}>
+                          {l}
+                        </li>
+                      ))}
+                  </ul>
+                )}
+              </div>
             )}
           </div>
-        )}
-      </div>
+        </div>
+      </details>
     </div>
   );
 }
